@@ -1,16 +1,11 @@
 {
   "$schema": "https://json.schemastore.org/claude-code-settings.json",
-  "tui": "fullscreen",
-  "theme": "dark",
-  "feedbackDrafts": "off",
-  "outputStyle": "Concise",
   "attribution": {
     "commit": "",
     "pr": "",
     "sessionUrl": false
   },
   "permissions": {
-    "defaultMode": "acceptEdits",
     "allow": [
       "Read",
       "Glob",
@@ -62,6 +57,14 @@
       "Read(~/.ssh/**)",
       "Read(~/.claude/.credentials.json)",
       "Read(**/.env)"
-    ]
+    ],
+    "defaultMode": "acceptEdits"
+  },
+  "outputStyle": "Concise",
+  "feedbackDrafts": "off",
+  "tui": "fullscreen",
+  "theme": "dark",
+  "enabledPlugins": {
+    "frontend-design@claude-plugins-official": true
   }
 }

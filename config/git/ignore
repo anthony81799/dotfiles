@@ -120,3 +120,4 @@ node_modules
 .config/plasmanotifyrc
 .config/systemmonitorrc
 .config/trashrc
+**/.claude/settings.local.json
