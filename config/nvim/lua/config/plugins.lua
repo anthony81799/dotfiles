@@ -125,6 +125,7 @@ require("mini.trailspace").setup({})
 require("mini.bufremove").setup({})
 require("mini.notify").setup({})
 require("mini.icons").setup({})
+require("mini.tabline").setup({})
 
 require("mini.diff").setup({
 	view = {
@@ -228,8 +229,71 @@ require("orgmode").setup({
 
 require("sniprun").setup({})
 
-require("oil").setup({})
+local oil = require("oil")
+oil.setup({
+	keymaps = {
+		["<CR>"] = {
+			callback = function()
+				local entry, dir = oil.get_cursor_entry(), oil.get_current_dir()
+				if not (vim.w.oil_sidebar and entry and entry.type ~= "directory" and dir) then
+					return oil.select()
+				end
+				vim.cmd("wincmd p")
+				if vim.w.oil_sidebar then
+					vim.cmd("botright vsplit")
+					vim.w.oil_sidebar = nil
+				end
+				vim.cmd.edit(vim.fn.fnameescape(dir .. entry.name))
+			end,
+			desc = "Open entry (sidebar: in main window)",
+			mode = "n",
+		},
+	},
+})
 vim.keymap.set("n", "-", "<cmd>Oil<cr>", { desc = "Open parent directory" })
+
+local function sidebar_width()
+	return math.floor(vim.o.columns * 0.2)
+end
+vim.keymap.set("n", "<leader>e", function()
+	local wins = vim.api.nvim_tabpage_list_wins(0)
+	for _, win in ipairs(wins) do
+		if vim.w[win].oil_sidebar then
+			if win ~= vim.api.nvim_get_current_win() then
+				vim.api.nvim_set_current_win(win)
+			elseif #wins > 1 then
+				vim.api.nvim_win_close(win, false)
+			end
+			return
+		end
+	end
+	local name = vim.api.nvim_buf_get_name(0)
+	local dir = oil.get_current_dir()
+		or (vim.bo.buftype == "" and name ~= "" and vim.fs.dirname(name))
+		or vim.fn.getcwd()
+	vim.cmd("topleft vsplit")
+	vim.w.oil_sidebar = true
+	vim.wo.winfixwidth = true
+	vim.api.nvim_win_set_width(0, sidebar_width())
+	oil.open(dir)
+end, { desc = "Toggle oil sidebar" })
+vim.api.nvim_create_autocmd("BufWinEnter", {
+	pattern = "oil://*",
+	callback = function(ev)
+		if vim.w.oil_sidebar then
+			vim.bo[ev.buf].buflisted = false
+		end
+	end,
+})
+vim.api.nvim_create_autocmd("VimResized", {
+	callback = function()
+		for _, win in ipairs(vim.api.nvim_tabpage_list_wins(0)) do
+			if vim.w[win].oil_sidebar then
+				vim.api.nvim_win_set_width(win, sidebar_width())
+			end
+		end
+	end,
+})
 
 local harpoon = require("harpoon")
 harpoon:setup()
