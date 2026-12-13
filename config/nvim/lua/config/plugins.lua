@@ -192,12 +192,7 @@ vim.keymap.set(
 	"<cmd>Trouble diagnostics toggle filter.buf=0<cr>",
 	{ desc = "Buffer Diagnostics (Trouble)" }
 )
-vim.keymap.set(
-	"n",
-	"<leader>cs",
-	"<cmd>Trouble symbols toggle focus=false<cr>",
-	{ desc = "Symbols (Trouble)" }
-)
+vim.keymap.set("n", "<leader>cs", "<cmd>Trouble symbols toggle focus=false<cr>", { desc = "Symbols (Trouble)" })
 vim.keymap.set(
 	"n",
 	"<leader>cl",
@@ -207,12 +202,34 @@ vim.keymap.set(
 vim.keymap.set("n", "<leader>xL", "<cmd>Trouble loclist toggle<cr>", { desc = "Location List (Trouble)" })
 vim.keymap.set("n", "<leader>xQ", "<cmd>Trouble qflist toggle<cr>", { desc = "Quickfix List (Trouble)" })
 
-require("telescope").setup({})
+local actions = require("telescope.actions")
+require("telescope").setup({
+	defaults = {
+		mappings = {
+			i = {
+				["<C-k>"] = actions.move_selection_previous,
+				["<C-j>"] = actions.move_selection_next,
+				["<C-q>"] = actions.smart_send_to_qflist + actions.open_qflist,
+			},
+		},
+	},
+})
 local telescope_builtin = require("telescope.builtin")
 vim.keymap.set("n", "<leader>ff", telescope_builtin.find_files, { desc = "Telescope find files" })
+vim.keymap.set("n", "<leader>fo", telescope_builtin.oldfiles, { desc = "Telescope Oldfiles" })
+vim.keymap.set("n", "<leader>fq", telescope_builtin.quickfix, { desc = "Telescope Quickfix" })
 vim.keymap.set("n", "<leader>fg", telescope_builtin.live_grep, { desc = "Telescope live grep" })
 vim.keymap.set("n", "<leader>fb", telescope_builtin.buffers, { desc = "Telescope buffers" })
 vim.keymap.set("n", "<leader>fh", telescope_builtin.help_tags, { desc = "Telescope help tags" })
+vim.keymap.set("n", "<leader>fm", function()
+	telescope_builtin.man_pages({ sections = { "ALL" } })
+end, { desc = "Telescope man pages" })
+vim.keymap.set("n", "<leader>fc", function()
+	telescope_builtin.grep_string({ search = vim.fn.expand("%:t:r") })
+end, { desc = "Find current file" })
+vim.keymap.set("n", "<leader>fs", function()
+	telescope_builtin.grep_string({})
+end, { desc = "Find current string" })
 vim.keymap.set("n", "<leader>fx", function()
 	telescope_builtin.diagnostics({ bufnr = 0 })
 end, { desc = "Telescope document diagnostics" })
