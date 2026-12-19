@@ -23,7 +23,7 @@ DESKTOP_SCRIPT_DIR="${DOTFILES_DIR}/install/desktop"
 # --- Modular Execution ---
 # -------------------------------------------------------------
 
-for script in nvidia.sh gui-apps.sh dms.sh greetd.sh drive-watcher.sh; do
+for script in nvidia.sh gui-apps.sh dms.sh remove-kde.sh greetd.sh drive-watcher.sh; do
     [[ -x "${DESKTOP_SCRIPT_DIR}/${script}" ]] \
         || fail_message "Required script not found or not executable: ${DESKTOP_SCRIPT_DIR}/${script}"
 done
@@ -40,6 +40,10 @@ bash "${DESKTOP_SCRIPT_DIR}/gui-apps.sh"
 # depends on ~/.config/hypr/dms/outputs.lua existing)
 log "Running script: dms.sh"
 bash "${DESKTOP_SCRIPT_DIR}/dms.sh"
+
+# Strip KDE Plasma (keeps okular/gwenview/ark/partitionmanager/kdeconnectd)
+log "Running script: remove-kde.sh"
+bash "${DESKTOP_SCRIPT_DIR}/remove-kde.sh"
 
 # greetd / dms-greeter setup (no-ops if greetd isn't installed)
 log "Running script: greetd.sh"

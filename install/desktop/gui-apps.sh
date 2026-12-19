@@ -18,7 +18,6 @@ banner "GUI Applications Installation"
 
 # --- 1. DNF Package Installation ---
 DNF_PACKAGES=(
-	"dolphin"          # Dolphin File Manager
 	"thunderbird"      # Thunderbird Email Client
 	"discord"          # Discord
 	"dnf-plugins-core" # Required for config-manager used in Brave setup

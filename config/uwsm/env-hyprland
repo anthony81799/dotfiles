@@ -1,0 +1,2 @@
+# fcitx5-autostart's /etc/profile.d/fcitx5.sh sets these; Wayland text-input is preferred (fcitx Wayland Diagnose)
+unset GTK_IM_MODULE QT_IM_MODULE

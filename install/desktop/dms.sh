@@ -2,7 +2,7 @@
 # ===============================================
 # DankMaterialShell (DMS) + Hyprland Setup
 # ===============================================
-# Optionally runs DMS's own upstream installer (install.danklinux.com), then
+# Installs Hyprland, DMS and the Dux apps from the duxlabs COPRs, then
 # offers to sync the user's tracked hypr/DMS customizations between this repo
 # and the live machine.
 #
@@ -33,42 +33,74 @@ DMS_CONFIG_DIR="${XDG_CONFIG_HOME}/DankMaterialShell"
 REPO_HYPR_DIR="${DOTFILES_DIR}/config/hypr"
 REPO_DMS_DIR="${DOTFILES_DIR}/config/DankMaterialShell"
 
-# --- 1. Optionally run the official DMS installer ---
-if has_cmd dms && has_cmd Hyprland; then
-	info_message "DMS and Hyprland already appear installed."
-	RUN_INSTALLER=$(gum choose --header "DMS/Hyprland already present. Re-run upstream installer?" \
-		"No, keep current install" "Yes, re-run installer")
-else
-	RUN_INSTALLER=$(gum choose --header "DMS/Hyprland not detected. Install now?" \
-		"Yes, run upstream installer" "No, I already installed it manually" "Skip DMS/Hyprland setup entirely")
-fi
+# --- 1. Install Hyprland + DMS + Dux apps from COPR ---
+COPRS=(duxlabs/dms duxlabs/dux-repo sdegler/hyprland)
+DUX_PACKAGES=(
+	hyprland hyprland-uwsm xdg-desktop-portal-hyprland xdg-desktop-portal-gtk
+	dms dms-cli dux-greeter dux-files dux-edit dux-calendar dux-icons dux-search dux-gop
+	matugen quickshell cava qt6ct-kde adw-gtk3-theme khal
+	fcitx5 fcitx5-gtk fcitx5-autostart
+	gnome-keyring gnome-keyring-pam
+)
 
-case "$RUN_INSTALLER" in
-"Skip DMS/Hyprland setup entirely")
-	finish "Skipped DMS/Hyprland setup."
-	;;
-"Yes, run upstream installer" | "Yes, re-run installer")
-	INSTALL_GREETER=false
-	gum confirm "Also install dms-greeter (DMS's login screen)?" && INSTALL_GREETER=true
-
-	INSTALLER_ARGS=(-c hyprland -t alacritty -y)
-	[[ "$INSTALL_GREETER" == true ]] && INSTALLER_ARGS+=(--dms-greeter)
-
-	info_message "Running the official DankInstall script (install.danklinux.com)..."
-	sudo -v # prime sudo credentials -- the piped installer can't prompt interactively
-	if curl -fsSL https://install.danklinux.com | sh -s -- "${INSTALLER_ARGS[@]}"; then
-		okay_message "DankInstall completed."
+if gum confirm "Install/update Hyprland, DMS and the Dux apps from COPR?"; then
+	for repo in "${COPRS[@]}"; do
+		sudo dnf copr enable -y "$repo" || warn_message "Failed to enable COPR ${repo}."
+	done
+	# qt6ct-kde ships the same files as plain qt6ct
+	rpm -q qt6ct &>/dev/null && sudo dnf remove -y qt6ct
+	# fcitx5-qt6 pins an exact qt6-qtbase version and lags Qt updates; optional (Qt6 has native text-input-v3)
+	if sudo dnf install -y "${DUX_PACKAGES[@]}"; then
+		sudo dnf install -y fcitx5-qt fcitx5-configtool \
+			|| warn_message "fcitx5-qt/configtool not installable yet (Fedora Qt rebuild lag). Skipped."
+		okay_message "Hyprland + DMS + Dux apps installed."
 	else
-		fail_message "DankInstall failed. Check ${LOG_FILE} and https://danklinux.com/docs for troubleshooting."
+		fail_message "Package install failed. Check ${LOG_FILE}."
 	fi
-	;;
-esac
+	systemctl --user enable dms.service &>/dev/null || warn_message "Could not enable dms.service."
+fi
 
 # --- 2. Ensure the Hyprland/DMS config scaffold exists ---
 if has_cmd dms && [[ ! -f "${HYPR_CONFIG_DIR}/hyprland.lua" ]]; then
 	info_message "No existing Hyprland config found -- deploying DMS defaults..."
 	dms setup headless --compositor hyprland --skip-existing \
 		|| warn_message "dms setup headless failed. Check ${LOG_FILE}."
+fi
+
+# --- 2.5. Desktop integration (env, XDG menu, default apps, Qt theming) ---
+_link "${DOTFILES_DIR}/config/environment.d/95-desktop.conf" "${XDG_CONFIG_HOME}/environment.d/95-desktop.conf"
+_link "${DOTFILES_DIR}/config/menus/hyprland-applications.menu" "${XDG_CONFIG_HOME}/menus/hyprland-applications.menu"
+_link "${DOTFILES_DIR}/config/uwsm/env-hyprland" "${XDG_CONFIG_HOME}/uwsm/env-hyprland"
+has_cmd kbuildsycoca6 && XDG_MENU_PREFIX=hyprland- kbuildsycoca6 --noincremental &>/dev/null
+
+# Copied entry-by-entry: apps rewrite mimeapps.list atomically, which breaks symlinks
+if has_cmd xdg-mime; then
+	while IFS='=' read -r mime app; do
+		[[ -z "$mime" || "$mime" == \[* || -z "$app" ]] && continue
+		xdg-mime default "$app" "$mime" || warn_message "xdg-mime failed for ${mime}"
+	done < "${DOTFILES_DIR}/config/mimeapps.list"
+	okay_message "Default applications applied."
+fi
+
+# qt6ct-kde: KDE apps load DMS's generated KColorScheme + Breeze style
+QT6CT_CONF="${XDG_CONFIG_HOME}/qt6ct/qt6ct.conf"
+ini_set() {
+	local file="$1" key="$2" val="$3"
+	if grep -q "^${key}=" "$file"; then
+		sed -i "s|^${key}=.*|${key}=${val}|" "$file"
+	else
+		sed -i "/^\[Appearance\]/a ${key}=${val}" "$file"
+	fi
+}
+mkdir -p "$(dirname "$QT6CT_CONF")"
+[[ -f "$QT6CT_CONF" ]] || printf '[Appearance]\n' > "$QT6CT_CONF"
+grep -q '^\[Appearance\]' "$QT6CT_CONF" || sed -i '1i [Appearance]' "$QT6CT_CONF"
+ini_set "$QT6CT_CONF" color_scheme_path "${XDG_DATA_HOME}/color-schemes/DankMatugen.colors"
+ini_set "$QT6CT_CONF" custom_palette true
+ini_set "$QT6CT_CONF" style Breeze
+# Re-apply the current wallpaper so DMS re-runs matugen with the newly detected qt6ct/fcitx5/gtk templates
+if has_cmd dms && WP="$(dms ipc call wallpaper get 2>/dev/null)" && [[ -f "$WP" ]]; then
+	dms ipc call wallpaper set "$WP" &>/dev/null || true
 fi
 
 if [[ ! -d "$HYPR_CONFIG_DIR" ]]; then
@@ -100,6 +132,9 @@ capture_hypr() {
 
 # DankMaterialShell/ is copy-based, never symlinked -- see header comment.
 DMS_TRACKED_FILES=(settings.json plugin_settings.json firefox.css)
+REPO_DMSCLI_DIR="${DOTFILES_DIR}/config/dms"
+DMSCLI_CONFIG_DIR="${XDG_CONFIG_HOME}/dms"
+DMSCLI_TRACKED_FILES=(clsettings.json)
 
 apply_dms_shell() {
 	mkdir -p "$DMS_CONFIG_DIR"
@@ -119,6 +154,14 @@ apply_dms_shell() {
 		dms plugins restore "${REPO_DMS_DIR}/plugins.lock.json" \
 			|| warn_message "dms plugins restore failed. Check ${LOG_FILE}."
 	fi
+	# Local (non-registry) plugins are symlinked; registry plugins come from plugins.lock.json
+	for d in "${REPO_DMS_DIR}"/plugins/*/; do
+		[[ -d "$d" ]] && _link "${d%/}" "${DMS_CONFIG_DIR}/plugins/$(basename "$d")"
+	done
+	mkdir -p "$DMSCLI_CONFIG_DIR"
+	for f in "${DMSCLI_TRACKED_FILES[@]}"; do
+		[[ -f "${REPO_DMSCLI_DIR}/${f}" ]] && cp "${REPO_DMSCLI_DIR}/${f}" "${DMSCLI_CONFIG_DIR}/${f}"
+	done
 	warn_message "settings.json may contain machine-specific values (e.g. screenPreferences.lockScreen monitor names) -- verify after applying on a different machine."
 }
 
@@ -126,6 +169,10 @@ capture_dms_shell() {
 	mkdir -p "$REPO_DMS_DIR"
 	for f in "${DMS_TRACKED_FILES[@]}"; do
 		[[ -f "${DMS_CONFIG_DIR}/${f}" ]] && cp "${DMS_CONFIG_DIR}/${f}" "${REPO_DMS_DIR}/${f}"
+	done
+	mkdir -p "$REPO_DMSCLI_DIR"
+	for f in "${DMSCLI_TRACKED_FILES[@]}"; do
+		[[ -f "${DMSCLI_CONFIG_DIR}/${f}" ]] && cp "${DMSCLI_CONFIG_DIR}/${f}" "${REPO_DMSCLI_DIR}/${f}"
 	done
 	if [[ -d "${DMS_CONFIG_DIR}/themes" ]]; then
 		mkdir -p "${REPO_DMS_DIR}/themes"

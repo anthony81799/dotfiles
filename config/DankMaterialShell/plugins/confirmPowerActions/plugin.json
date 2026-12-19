@@ -1,0 +1,13 @@
+{
+    "id": "confirmPowerActions",
+    "name": "Confirm Power Actions",
+    "description": "DMS-styled, keyboard-accessible confirmation dialogs for logout/reboot/poweroff/suspend, exposed over IPC for Hyprland keybindings",
+    "version": "1.0.0",
+    "author": "Anthony Mason",
+    "type": "daemon",
+    "capabilities": ["daemon", "session"],
+    "icon": "power_settings_new",
+    "component": "./ConfirmPowerActionsDaemon.qml",
+    "requires_dms": ">=1.5.0",
+    "permissions": []
+}
