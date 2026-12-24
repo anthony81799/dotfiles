@@ -187,6 +187,7 @@ require("blink.cmp").setup({
 			end,
 		},
 	},
+	cmdline = { enabled = false },
 	sources = { default = { "lsp", "path", "buffer" } },
 	fuzzy = {
 		implementation = "prefer_rust",
@@ -210,7 +211,9 @@ vim.lsp.config("pyright", {})
 vim.lsp.config("bashls", {})
 vim.lsp.config("ts_ls", {})
 vim.lsp.config("gopls", {})
-vim.lsp.config("clangd", {})
+vim.lsp.config("clangd", {
+	filetypes = { "c", "cpp", "objc", "objcpp", "cuda" },
+})
 
 vim.g.rustaceanvim = {
 	server = {

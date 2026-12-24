@@ -13,6 +13,8 @@ vim.api.nvim_create_autocmd("PackChanged", {
 	end,
 })
 
+vim.F.if_nil = vim.nonnil
+
 vim.pack.add({
 	"https://www.github.com/echasnovski/mini.nvim",
 	{
@@ -50,6 +52,8 @@ vim.pack.add({
 	"https://github.com/NeogitOrg/neogit",
 	"https://github.com/nvim-orgmode/orgmode",
 	"https://github.com/michaelb/sniprun",
+	"https://github.com/nvim-lualine/lualine.nvim",
+	"https://github.com/thiru/tabnv.nvim",
 })
 
 local setup_treesitter = function()
@@ -122,10 +126,170 @@ require("mini.pairs").setup({
 	},
 })
 require("mini.trailspace").setup({})
+vim.keymap.set("n", "<leader>tw", require("mini.trailspace").trim, { desc = "Trim trailing whitespace" })
 require("mini.bufremove").setup({})
+vim.keymap.set("n", "<leader>bd", function()
+	require("mini.bufremove").delete()
+end, { desc = "Delete buffer (keep window)" })
+vim.keymap.set("n", "<leader>bD", function()
+	require("mini.bufremove").delete(0, true)
+end, { desc = "Force delete buffer (keep window)" })
+require("mini.splitjoin").setup({})
+require("mini.align").setup({})
+require("mini.cmdline").setup({})
+require("mini.input").setup({})
+require("mini.jump2d").setup({})
+require("mini.bracketed").setup({
+	comment = { suffix = "k" },
+	indent = { suffix = "" },
+})
+require("mini.operators").setup({
+	exchange = { prefix = "gX" },
+	replace = { prefix = "gR" },
+})
+local hipatterns = require("mini.hipatterns")
+hipatterns.setup({
+	highlighters = {
+		fixme = { pattern = "%f[%w]()FIXME()%f[%W]", group = "MiniHipatternsFixme" },
+		hack = { pattern = "%f[%w]()HACK()%f[%W]", group = "MiniHipatternsHack" },
+		todo = { pattern = "%f[%w]()TODO()%f[%W]", group = "MiniHipatternsTodo" },
+		note = { pattern = "%f[%w]()NOTE()%f[%W]", group = "MiniHipatternsNote" },
+		hex_color = hipatterns.gen_highlighter.hex_color(),
+	},
+})
+require("mini.sessions").setup({})
+vim.keymap.set("n", "<leader>Sw", function()
+	local current = vim.v.this_session ~= "" and vim.v.this_session or vim.fn.getcwd()
+	vim.ui.input({ prompt = "Session name: ", default = vim.fs.basename(current) }, function(name)
+		if name and name ~= "" then
+			require("mini.sessions").write(name)
+		end
+	end)
+end, { desc = "Write session" })
+vim.keymap.set("n", "<leader>Sr", function()
+	require("mini.sessions").select("read")
+end, { desc = "Read session" })
+vim.keymap.set("n", "<leader>Sd", function()
+	require("mini.sessions").select("delete")
+end, { desc = "Delete session" })
 require("mini.notify").setup({})
 require("mini.icons").setup({})
-require("mini.tabline").setup({})
+require("mini.icons").mock_nvim_web_devicons()
+
+local starter = require("mini.starter")
+local logo = [[
+███╗   ██╗███████╗ ██████╗ ██╗   ██╗██╗███╗   ███╗
+████╗  ██║██╔════╝██╔═══██╗██║   ██║██║████╗ ████║
+██╔██╗ ██║█████╗  ██║   ██║██║   ██║██║██╔████╔██║
+██║╚██╗██║██╔══╝  ██║   ██║╚██╗ ██╔╝██║██║╚██╔╝██║
+██║ ╚████║███████╗╚██████╔╝ ╚████╔╝ ██║██║ ╚═╝ ██║
+╚═╝  ╚═══╝╚══════╝ ╚═════╝   ╚═══╝  ╚═╝╚═╝     ╚═╝
+]]
+local logo_width = 50
+
+local function starter_action(key, icon, label, action)
+	return { name = key, icon = icon, label = label, action = action, section = "" }
+end
+
+local function starter_recent_files()
+	local items = {}
+	for _, path in ipairs(vim.v.oldfiles) do
+		if #items == 5 then
+			break
+		end
+		if vim.fn.filereadable(path) == 1 then
+			local dir = vim.fn.fnamemodify(path, ":~:h") .. "/"
+			local label = vim.fs.basename(path)
+			if vim.fn.strdisplaywidth(dir .. label) > logo_width - 6 then
+				dir = vim.fn.pathshorten(dir)
+			end
+			local icon, icon_hl = require("mini.icons").get("file", path)
+			table.insert(items, {
+				name = tostring(#items + 1),
+				icon = icon,
+				icon_hl = icon_hl,
+				dir = dir,
+				label = label,
+				action = function()
+					vim.cmd.edit(vim.fn.fnameescape(path))
+				end,
+				section = "\u{f017}  Recent files",
+			})
+		end
+	end
+	return items
+end
+
+local function starter_sessions()
+	local sessions = vim.tbl_values(require("mini.sessions").detected)
+	table.sort(sessions, function(a, b)
+		return a.modify_time > b.modify_time
+	end)
+	local items = {}
+	for i, session in ipairs(vim.list_slice(sessions, 1, 4)) do
+		table.insert(items, {
+			name = tostring(i + 5),
+			icon = "\u{f0c7}",
+			label = session.name,
+			action = function()
+				require("mini.sessions").read(session.name)
+			end,
+			section = "\u{f07b}  Sessions",
+		})
+	end
+	return items
+end
+
+local function starter_layout(content)
+	local lines = {}
+	for _, line in ipairs(content) do
+		local unit = line[1]
+		local item = unit and unit.type == "item" and unit.item
+		if item then
+			local icon, dir = item.icon .. "  ", item.dir or ""
+			local gap = logo_width - vim.fn.strdisplaywidth(icon .. dir .. item.label .. item.name)
+			table.insert(lines, {
+				{
+					type = "item_bullet",
+					string = icon,
+					hl = item.icon_hl or "Function",
+					_item = item,
+					_place_cursor = true,
+				},
+				{ type = "label", string = dir, hl = "Comment" },
+				{ type = "label", string = item.label, hl = "MiniStarterItem" },
+				{ type = "empty", string = (" "):rep(math.max(gap, 2)) },
+				unit,
+			})
+			if item.section == "" then
+				table.insert(lines, { { type = "empty", string = "" } })
+			end
+		else
+			table.insert(lines, line)
+		end
+	end
+	return lines
+end
+
+starter.setup({
+	evaluate_single = true,
+	header = logo,
+	items = {
+		starter_action("f", "\u{f002}", "Find file", "Telescope find_files"),
+		starter_action("g", "\u{f0b0}", "Grep", "Telescope live_grep"),
+		starter_action("e", "\u{f07c}", "Explore", "Oil"),
+		starter_action("n", "\u{e725}", "Neogit", "Neogit"),
+		starter_action("b", "\u{f15b}", "Blank buffer", "enew"),
+		starter_action("q", "\u{f011}", "Quit", "qall"),
+		starter_recent_files,
+		starter_sessions,
+	},
+	content_hooks = {
+		starter_layout,
+		starter.gen_hook.aligning("center", "center"),
+	},
+	footer = "",
+})
 
 require("mini.diff").setup({
 	view = {
@@ -311,6 +475,9 @@ vim.api.nvim_create_autocmd("VimResized", {
 		end
 	end,
 })
+
+require("tabnv").setup({})
+vim.keymap.set("n", "<leader><leader>n", "<cmd>tabnew<cr>", { desc = "New buffer (tab)" })
 
 local harpoon = require("harpoon")
 harpoon:setup()

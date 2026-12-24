@@ -49,6 +49,12 @@ install_neovim() {
 		info_message "npm not found. Skipping Node.js Neovim client install."
 	fi
 
+	# 4. Install language toolchains checked by :checkhealth (mason, diffview)
+	info_message "Installing language toolchains for Neovim plugins..."
+	sudo dnf install -y ruby rubygems composer php-cli java-25-openjdk-devel julia mercurial || {
+		warn_message "Failed to install some language toolchains."
+	}
+
 	okay_message "Neovim installed and clients configured."
 }
 

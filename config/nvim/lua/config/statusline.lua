@@ -1,18 +1,3 @@
--- Git branch function with caching and Nerd Font icon
-local cached_branch = ""
-local last_check = 0
-local function git_branch()
-	local now = vim.uv.now()
-	if now - last_check > 5000 then -- Check every 5 seconds
-		cached_branch = vim.fn.system("git branch --show-current 2>/dev/null | tr -d '\n'")
-		last_check = now
-	end
-	if cached_branch ~= "" then
-		return " \u{e725} " .. cached_branch .. " " -- nf-dev-git_branch
-	end
-	return ""
-end
-
 -- File type with Nerd Font icon
 local function file_type()
 	local ft = vim.bo.filetype
@@ -101,42 +86,85 @@ local function mode_icon()
 	return modes[mode] or (" \u{f059} " .. mode)
 end
 
-_G.mode_icon = mode_icon
-_G.git_branch = git_branch
-_G.file_type = file_type
-_G.file_size = file_size
-
-vim.cmd([[
-	highlight StatusLineBold gui=bold cterm=bold
-]])
-
--- Function to change statusline based on window focus
-local function setup_dynamic_statusline()
-	vim.api.nvim_create_autocmd({ "WinEnter", "BufEnter" }, {
-		callback = function()
-			vim.opt_local.statusline = table.concat({
-				"  ",
-				"%#StatusLineBold#",
-				"%{v:lua.mode_icon()}",
-				"%#StatusLine#",
-				" \u{e0b1} %f %h%m%r", -- nf-pl-left_hard_divider
-				"%{v:lua.git_branch()}",
-				"\u{e0b1} ", -- nf-pl-left_hard_divider
-				"%{v:lua.file_type()}",
-				"\u{e0b1} ", -- nf-pl-left_hard_divider
-				"%{v:lua.file_size()}",
-				"%=", -- Right-align everything after this
-				" \u{f017} %l:%c  %P ", -- nf-fa-clock_o for line/col
-			})
-		end,
-	})
-	vim.api.nvim_set_hl(0, "StatusLineBold", { bold = true })
-
-	vim.api.nvim_create_autocmd({ "WinLeave", "BufLeave" }, {
-		callback = function()
-			vim.opt_local.statusline = "  %f %h%m%r \u{e0b1} %{v:lua.file_type()} %=  %l:%c   %P "
-		end,
-	})
+local function file_path()
+	if vim.bo.buftype == "terminal" then
+		return vim.fn.fnamemodify(vim.fn.getcwd(), ":~")
+	end
+	return "%f %h%m%r"
 end
 
-setup_dynamic_statusline()
+local function location()
+	return "\u{f017} %l:%c  %P" -- nf-fa-clock_o for line/col
+end
+
+local function fill()
+	return "%="
+end
+
+local workspace = require("tabnv.workspace")
+
+require("lualine").setup({
+	options = {
+		theme = {
+			normal = { a = "StatusLine", b = "StatusLine", c = "StatusLine" },
+			inactive = { a = "StatusLineNC", b = "StatusLineNC", c = "StatusLineNC" },
+		},
+		component_separators = { left = "\u{e0b1}", right = "" }, -- nf-pl-left_hard_divider
+		section_separators = "",
+		globalstatus = false,
+		always_divide_middle = false,
+		always_show_tabline = true,
+	},
+	sections = {
+		lualine_a = {},
+		lualine_b = {},
+		lualine_c = {
+			mode_icon,
+			file_path,
+			{ "branch", icon = "\u{e725}" }, -- nf-dev-git_branch
+			file_type,
+			file_size,
+		},
+		lualine_x = { location },
+		lualine_y = {},
+		lualine_z = {},
+	},
+	inactive_sections = {
+		lualine_a = {},
+		lualine_b = {},
+		lualine_c = { file_path, file_type },
+		lualine_x = { location },
+		lualine_y = {},
+		lualine_z = {},
+	},
+	tabline = {
+		lualine_a = {
+			{
+				"buffers",
+				separator = "",
+				buffers_color = { active = "TabLineSel", inactive = "TabLine" },
+				symbols = { modified = " [+]", alternate_file = "" },
+				fmt = function(name, buf)
+					local category = buf.buftype == "terminal" and "filetype" or "file"
+					local item = buf.buftype == "terminal" and "zsh" or buf.file
+					return require("mini.icons").get(category, item) .. " " .. name
+				end,
+			},
+			{ fill, color = "Normal", separator = "", padding = 0 },
+			{ workspace.tabline_tabs, color = "TabLine", separator = "", padding = 0 },
+			{ workspace.tabline_workspaces, color = "Normal", separator = "", padding = 0 },
+			{ workspace.get_active_workspace_name, color = "Normal", separator = "" },
+		},
+		lualine_b = {},
+		lualine_z = {},
+	},
+	winbar = {},
+	inactive_winbar = {},
+})
+
+vim.api.nvim_create_autocmd("DirChanged", {
+	group = vim.api.nvim_create_augroup("UserStatusline", { clear = true }),
+	callback = function()
+		require("lualine.components.branch.git_branch").find_git_dir()
+	end,
+})

@@ -25,6 +25,7 @@ fi
 INSTALL_CODE=false
 INSTALL_CODIUM=false
 INSTALL_ZED=false
+INSTALL_NEOVIDE=false
 
 # --- 2. Menu Selection ---
 CHOICES=$(
@@ -32,7 +33,8 @@ CHOICES=$(
 		--header "Select editors to install" \
 		"VS Code" \
 		"VSCodium" \
-		"Zed"
+		"Zed" \
+		"Neovide"
 )
 
 while IFS= read -r CHOICE; do
@@ -40,6 +42,7 @@ while IFS= read -r CHOICE; do
 	"VS Code") INSTALL_CODE=true ;;
 	"VSCodium") INSTALL_CODIUM=true ;;
 	"Zed") INSTALL_ZED=true ;;
+	"Neovide") INSTALL_NEOVIDE=true ;;
 	esac
 done <<<"$CHOICES"
 
@@ -129,6 +132,65 @@ if [ "$INSTALL_ZED" = true ]; then
 		else
 			fail_message "Failed to install Zed Editor via the official script. Check $LOG_FILE for details."
 		fi
+	fi
+fi
+
+# --- 6. Neovide + tabnv.nvim Installation ---
+if [ "$INSTALL_NEOVIDE" = true ]; then
+	info_message "Starting Neovide installation..."
+
+	has_cmd nvim || fail_message "Neovide needs Neovim. Run install/terminal/editor.sh first."
+
+	NEOVIDE_BIN="$HOME/.local/bin/neovide"
+	NEOVIDE_TAG="$(curl -fsSL https://api.github.com/repos/neovide/neovide/releases/latest 2>/dev/null | grep -m1 '"tag_name"' | cut -d '"' -f4 || true)"
+	NEOVIDE_CURRENT="$("$NEOVIDE_BIN" --version 2>/dev/null | cut -d ' ' -f2 || true)"
+
+	if [ -z "$NEOVIDE_TAG" ]; then
+		fail_message "Could not determine the latest Neovide release."
+	elif [ "$NEOVIDE_CURRENT" = "$NEOVIDE_TAG" ]; then
+		info_message "Neovide $NEOVIDE_TAG is already installed. Skipping download."
+	else
+		NEOVIDE_TMP_DIR="$(mktemp -d)"
+		if curl -fsSL -o "$NEOVIDE_TMP_DIR/neovide.tar.gz" \
+			"https://github.com/neovide/neovide/releases/download/${NEOVIDE_TAG}/neovide-linux-x86_64.tar.gz" &&
+			curl -fsSL -o "$NEOVIDE_TMP_DIR/neovide.svg" \
+				"https://raw.githubusercontent.com/neovide/neovide/${NEOVIDE_TAG}/assets/neovide.svg" &&
+			tar -xzf "$NEOVIDE_TMP_DIR/neovide.tar.gz" -C "$NEOVIDE_TMP_DIR" neovide; then
+			install -Dm755 "$NEOVIDE_TMP_DIR/neovide" "$NEOVIDE_BIN"
+			install -Dm644 "$NEOVIDE_TMP_DIR/neovide.svg" "$XDG_DATA_HOME/icons/hicolor/scalable/apps/neovide.svg"
+			rm -rf "$NEOVIDE_TMP_DIR"
+			okay_message "Neovide $NEOVIDE_TAG installed to $NEOVIDE_BIN."
+		else
+			rm -rf "$NEOVIDE_TMP_DIR"
+			fail_message "Failed to download or extract Neovide."
+		fi
+	fi
+
+	mkdir -p "$XDG_DATA_HOME/applications"
+	cat >"$XDG_DATA_HOME/applications/neovide.desktop" <<-EOF
+		[Desktop Entry]
+		Type=Application
+		Name=Neovide
+		Comment=No Nonsense Neovim Client in Rust
+		Exec=$NEOVIDE_BIN --no-stdin %F
+		Icon=neovide
+		Categories=Utility;TextEditor;
+		Keywords=Text;Editor;
+		MimeType=text/plain;application/x-shellscript;
+		StartupNotify=true
+		StartupWMClass=neovide
+	EOF
+	has_cmd update-desktop-database && update-desktop-database "$XDG_DATA_HOME/applications" &>/dev/null || true
+
+	_link "${DOTFILES_DIR}/config/neovide" "${XDG_CONFIG_HOME}/neovide"
+	_link "${DOTFILES_DIR}/config/nvim" "${XDG_CONFIG_HOME}/nvim"
+
+	info_message "Installing Neovim plugins (including tabnv.nvim)..."
+	if nvim --headless -c 'lua require("tabnv")' -c 'qa!' </dev/null >&6 2>&1 &&
+		[ -d "$XDG_DATA_HOME/nvim/site/pack/core/opt/tabnv.nvim" ]; then
+		okay_message "Neovim plugins installed."
+	else
+		warn_message "Plugin install failed; open nvim once to finish. Check $LOG_FILE for details."
 	fi
 fi
 

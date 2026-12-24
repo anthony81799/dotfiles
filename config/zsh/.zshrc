@@ -103,6 +103,9 @@ source "$ZDOTDIR/aliases.zsh"
 # Custom keybindings
 source "$ZDOTDIR/bindings.zsh"
 
+# Neovim terminal
+source "$ZDOTDIR/nvim.zsh"
+
 # Plugins and plugin manager
 source "$ZDOTDIR/plugins.zsh"
 
