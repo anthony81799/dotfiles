@@ -99,6 +99,14 @@ grep -q '^\[Appearance\]' "$QT6CT_CONF" || sed -i '1i [Appearance]' "$QT6CT_CONF
 ini_set "$QT6CT_CONF" color_scheme_path "${XDG_DATA_HOME}/color-schemes/DankMatugen.colors"
 ini_set "$QT6CT_CONF" custom_palette true
 ini_set "$QT6CT_CONF" style Breeze
+
+# DMS's generated GTK colors only apply to adw-gtk3
+GTK3_CONF="${XDG_CONFIG_HOME}/gtk-3.0/settings.ini"
+if has_cmd gsettings; then
+	gsettings set org.gnome.desktop.interface gtk-theme adw-gtk3-dark || warn_message "Could not set the GTK theme."
+fi
+[[ -f "$GTK3_CONF" ]] && sed -i 's/^gtk-theme-name=.*/gtk-theme-name=adw-gtk3-dark/' "$GTK3_CONF"
+
 # Re-apply the current wallpaper so DMS re-runs matugen with the newly detected qt6ct/fcitx5/gtk templates
 if has_cmd dms && WP="$(dms ipc call wallpaper get 2>/dev/null)" && [[ -f "$WP" ]]; then
 	dms ipc call wallpaper set "$WP" &>/dev/null || true
