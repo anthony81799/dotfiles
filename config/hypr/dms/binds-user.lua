@@ -18,6 +18,7 @@ hl.bind("SUPER + O", hl.dsp.exec_cmd("flatpak run md.obsidian.Obsidian"))
 hl.bind("SUPER + B", hl.dsp.exec_cmd("brave-browser"))
 hl.bind("SUPER + D", hl.dsp.exec_cmd("discord"))
 hl.bind("SUPER + S", hl.dsp.exec_cmd("steam"))
+hl.bind("SUPER + E", hl.dsp.exec_cmd([[sh -c 'dir=$(zenity --file-selection --directory --title="Open in Neovide") && cd "$dir" && exec ~/.local/bin/neovide --no-stdin']]))
 
 -- === Screenshots (original key scheme; binds.lua's Print-based ones still work too) ===
 hl.bind("ALT + S", hl.dsp.exec_cmd("dms screenshot"))

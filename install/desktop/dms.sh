@@ -71,6 +71,7 @@ fi
 _link "${DOTFILES_DIR}/config/environment.d/95-desktop.conf" "${XDG_CONFIG_HOME}/environment.d/95-desktop.conf"
 _link "${DOTFILES_DIR}/config/menus/hyprland-applications.menu" "${XDG_CONFIG_HOME}/menus/hyprland-applications.menu"
 _link "${DOTFILES_DIR}/config/uwsm/env-hyprland" "${XDG_CONFIG_HOME}/uwsm/env-hyprland"
+_link "${DOTFILES_DIR}/config/xdg-desktop-portal/hyprland-portals.conf" "${XDG_CONFIG_HOME}/xdg-desktop-portal/hyprland-portals.conf"
 has_cmd kbuildsycoca6 && XDG_MENU_PREFIX=hyprland- kbuildsycoca6 --noincremental &>/dev/null
 
 # Copied entry-by-entry: apps rewrite mimeapps.list atomically, which breaks symlinks

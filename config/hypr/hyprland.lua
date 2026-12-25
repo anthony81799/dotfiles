@@ -68,6 +68,8 @@ hl.window_rule({ match = { class = "^(galculator)$" }, float = true })
 hl.window_rule({ match = { class = "^(blueman-manager)$" }, float = true })
 hl.window_rule({ match = { class = "^(org\\.gnome\\.Nautilus)$" }, float = true })
 hl.window_rule({ match = { class = "^(xdg-desktop-portal)$" }, float = true })
+hl.window_rule({ match = { class = "^(xdg-desktop-portal-gtk)$" }, float = true })
+hl.window_rule({ match = { class = "^(dev\\.duxlabs\\.files\\.chooser)$" }, float = true })
 hl.window_rule({
 	match = { class = "^(steam)$", title = "^(notificationtoasts)" },
 	no_initial_focus = true,
@@ -91,7 +93,7 @@ require("dms.binds-user")
 require("dms.windowrules")
 
 -- Games: always open on the main landscape monitor (DP-3, workspace 1)
-hl.window_rule({ match = { class = "^(steam_app_.*|gamescope)$" }, workspace = "1" })
+hl.window_rule({ match = { class = "^(steam_app_.*|gamescope|.*\\.(exe|x86_64|x86)|Mnemonimov|Code-Trainer|[Cc]ode-[Tt]erraform|Aragami)$" }, workspace = "1", monitor = "DP-3", suppress_event = "fullscreenoutput" })
 hl.on("hyprland.start", function()
 	hl.exec_cmd("sh -c 'for i in $(seq 30); do DISPLAY=${DISPLAY:-:0} xrandr --output DP-3 --primary && exit; sleep 1; done'")
 end)
