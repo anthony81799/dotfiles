@@ -114,6 +114,7 @@ require("lualine").setup({
 		globalstatus = false,
 		always_divide_middle = false,
 		always_show_tabline = true,
+		disabled_filetypes = { winbar = { "dap-view", "dap-view-term" } },
 	},
 	sections = {
 		lualine_a = {},
@@ -125,7 +126,7 @@ require("lualine").setup({
 			file_type,
 			file_size,
 		},
-		lualine_x = { location },
+		lualine_x = { { require("opencode").statusline }, location },
 		lualine_y = {},
 		lualine_z = {},
 	},

@@ -30,8 +30,20 @@ vim.pack.add({
 		version = vim.version.range("1.*"),
 	},
 	"https://github.com/mrcjkb/rustaceanvim",
-	"https://github.com/folke/zen-mode.nvim",
-	"https://github.com/folke/which-key.nvim",
+	"https://github.com/folke/snacks.nvim",
+	"https://github.com/mfussenegger/nvim-dap",
+	{
+		src = "https://github.com/igorlfs/nvim-dap-view",
+		version = vim.version.range("1.*"),
+	},
+	"https://github.com/jay-babu/mason-nvim-dap.nvim",
+	"https://github.com/nvim-neotest/neotest",
+	"https://github.com/nvim-neotest/nvim-nio",
+	"https://github.com/nvim-neotest/neotest-python",
+	"https://github.com/fredrikaverpil/neotest-golang",
+	"https://github.com/marilari88/neotest-vitest",
+	"https://github.com/nvim-neotest/neotest-jest",
+	"https://github.com/NickvanDyke/opencode.nvim",
 	{
 		src = "https://github.com/MunifTanjim/nui.nvim",
 	},
@@ -41,8 +53,6 @@ vim.pack.add({
 	},
 	"https://github.com/folke/trouble.nvim",
 	"https://github.com/nvim-lua/plenary.nvim",
-	"https://github.com/nvim-telescope/telescope.nvim",
-	"https://github.com/stevearc/oil.nvim",
 	{
 		src = "https://github.com/ThePrimeagen/harpoon",
 		version = "harpoon2",
@@ -54,6 +64,14 @@ vim.pack.add({
 	"https://github.com/michaelb/sniprun",
 	"https://github.com/nvim-lualine/lualine.nvim",
 	"https://github.com/thiru/tabnv.nvim",
+	"https://github.com/rafamadriz/friendly-snippets",
+	"https://github.com/MagicDuck/grug-far.nvim",
+	{
+		src = "https://github.com/jake-stewart/multicursor.nvim",
+		version = "1.0",
+	},
+	"https://github.com/stevearc/overseer.nvim",
+	"https://github.com/folke/todo-comments.nvim",
 })
 
 local setup_treesitter = function()
@@ -111,7 +129,7 @@ require("mini.ai").setup({})
 require("mini.comment").setup({})
 require("mini.move").setup({})
 require("mini.surround").setup({})
-require("mini.cursorword").setup({})
+-- mini.cursorword removed: snacks.words (below) highlights LSP references instead.
 require("mini.indentscope").setup({})
 -- Don't pair next to word characters (opening before a word, closing quote after one)
 local skip_next = "[^%w%%%'%[%\"%.%`%$]"
@@ -139,6 +157,7 @@ require("mini.align").setup({})
 require("mini.cmdline").setup({})
 require("mini.input").setup({})
 require("mini.jump2d").setup({})
+require("mini.jump").setup({})
 require("mini.bracketed").setup({
 	comment = { suffix = "k" },
 	indent = { suffix = "" },
@@ -173,8 +192,47 @@ vim.keymap.set("n", "<leader>Sd", function()
 	require("mini.sessions").select("delete")
 end, { desc = "Delete session" })
 require("mini.notify").setup({})
+-- mini.snippets: engine only; friendly-snippets (vim.pack above) supplies the content.
+-- blink.cmp consumes this via preset = "mini_snippets" (see lsp.lua).
+do
+	local gen_loader = require("mini.snippets").gen_loader
+	require("mini.snippets").setup({
+		snippets = {
+			gen_loader.from_runtime("snippets/global.json"),
+			-- friendly-snippets ships per-language dirs + frameworks/, not flat {lang}.json only.
+			gen_loader.from_lang({
+				lang_patterns = {
+					javascript = { "**/javascript.json", "**/jsdoc.json", "**/tsdoc.json" },
+					typescript = { "javascript/typescript.json" },
+					javascriptreact = {
+						"javascript/react.json",
+						"javascript/next.json",
+						"javascript/react-native.json",
+					},
+					typescriptreact = {
+						"javascript/react-ts.json",
+						"javascript/next-ts.json",
+						"javascript/react-native-ts.json",
+					},
+					vue = { "frameworks/vue/**/*.json", "**/vue.json" },
+				},
+			}),
+			gen_loader.from_file("~/.config/nvim/snippets/global.json"),
+		},
+	})
+end
+require("mini.visits").setup({})
 require("mini.icons").setup({})
 require("mini.icons").mock_nvim_web_devicons()
+
+-- Picker cwd: git toplevel when inside a repo, else cwd. Picker-only; never changes 'autochdir'.
+local function picker_root()
+	local out = vim.fn.systemlist({ "git", "rev-parse", "--show-toplevel" })
+	if vim.v.shell_error == 0 and out[1] and out[1] ~= "" then
+		return out[1]
+	end
+	return vim.fn.getcwd()
+end
 
 local starter = require("mini.starter")
 local logo = [[
@@ -193,7 +251,12 @@ end
 
 local function starter_recent_files()
 	local items = {}
-	for _, path in ipairs(vim.v.oldfiles) do
+	-- Prefer mini.visits frecency for this project; fall back to oldfiles.
+	local candidates = require("mini.visits").list_paths()
+	if #candidates == 0 then
+		candidates = vim.v.oldfiles
+	end
+	for _, path in ipairs(candidates) do
 		if #items == 5 then
 			break
 		end
@@ -275,9 +338,15 @@ starter.setup({
 	evaluate_single = true,
 	header = logo,
 	items = {
-		starter_action("f", "\u{f002}", "Find file", "Telescope find_files"),
-		starter_action("g", "\u{f0b0}", "Grep", "Telescope live_grep"),
-		starter_action("e", "\u{f07c}", "Explore", "Oil"),
+		starter_action("f", "\u{f002}", "Find file", function()
+			Snacks.picker.files({ cwd = picker_root() })
+		end),
+		starter_action("g", "\u{f0b0}", "Grep", function()
+			Snacks.picker.grep({ cwd = picker_root() })
+		end),
+		starter_action("e", "\u{f07c}", "Explore", function()
+			require("mini.files").open()
+		end),
 		starter_action("n", "\u{e725}", "Neogit", "Neogit"),
 		starter_action("b", "\u{f15b}", "Blank buffer", "enew"),
 		starter_action("q", "\u{f011}", "Quit", "qall"),
@@ -315,15 +384,58 @@ vim.keymap.set("n", "<leader>hb", function()
 	require("mini.git").show_at_cursor()
 end, { desc = "Git blame/show" })
 
+local miniclue = require("mini.clue")
+miniclue.setup({
+	triggers = {
+		{ mode = { "n", "x" }, keys = "<Leader>" },
+		{ mode = { "n", "x" }, keys = "[" },
+		{ mode = { "n", "x" }, keys = "]" },
+	},
+	clues = {
+		{ mode = "n", keys = "<Leader>b", desc = "+Buffers" },
+		{ mode = "n", keys = "<Leader>B", desc = "+Debug" },
+		{ mode = "n", keys = "<Leader>c", desc = "+Code" },
+		{ mode = "n", keys = "<Leader>f", desc = "+Find" },
+		{ mode = "n", keys = "<Leader>g", desc = "+Git/LSP" },
+		{ mode = "n", keys = "<Leader>h", desc = "+Hunks" },
+		{ mode = "n", keys = "<Leader>m", desc = "+MultiCursor" },
+		{ mode = "n", keys = "<Leader>o", desc = "+OpenCode/Tasks" },
+		{ mode = "n", keys = "<Leader>r", desc = "+Replace/Rename" },
+		{ mode = "n", keys = "<Leader>s", desc = "+Splits" },
+		{ mode = "n", keys = "<Leader>S", desc = "+Sessions" },
+		{ mode = "n", keys = "<Leader>t", desc = "+Test" },
+		{ mode = "n", keys = "<Leader>u", desc = "+Toggles" },
+		{ mode = "n", keys = "<Leader>x", desc = "+Diagnostics" },
+		miniclue.gen_clues.square_brackets(),
+		miniclue.gen_clues.marks(),
+		miniclue.gen_clues.registers(),
+		miniclue.gen_clues.windows(),
+		miniclue.gen_clues.z(),
+	},
+	window = {
+		delay = 300,
+		config = { width = "auto", border = "rounded" },
+	},
+})
+
 require("mason").setup({})
 
 require("mason-tool-installer").setup({
 	ensure_installed = {
 		-- LSP servers
-		"pyright",
+		"basedpyright",
 		"bash-language-server",
 		"typescript-language-server",
 		"clangd",
+		"html-lsp",
+		"css-lsp",
+		"json-lsp",
+		"vue-language-server",
+		"svelte-language-server",
+		"emmet-language-server",
+		"yaml-language-server",
+		"taplo",
+		"marksman",
 
 		-- linters/formatters used by the efm config below
 		"luacheck",
@@ -342,8 +454,63 @@ require("mason-tool-installer").setup({
 	},
 })
 
-require("zen-mode").setup({})
-require("which-key").setup({})
+require("snacks").setup({
+	bigfile = { enabled = true },
+	-- Neovide is a GUI client, not a terminal emulator: it cannot render the
+	-- kitty graphics protocol. Enable images only in a real terminal (kitty TUI);
+	-- in Neovide the picker then falls back to a binary placeholder, not an error.
+	image = { enabled = vim.g.neovide == nil },
+	picker = {
+		enabled = true,
+		ui_select = false,
+		actions = require("trouble.sources.snacks").actions,
+		matcher = { frecency = true, history_bonus = true },
+		formatters = {
+			file = { filename_first = true, truncate = "left", min_width = 40 },
+		},
+		sources = {
+			files = { layout = { preset = "vertical" } },
+			grep = { layout = { preset = "vertical" } },
+			grep_word = { layout = { preset = "vertical" } },
+		},
+		win = {
+			input = { keys = { ["<C-t>"] = { "trouble_open", mode = { "i", "n" } } } },
+			list = { keys = { ["<C-t>"] = "trouble_open" } },
+		},
+	},
+	zen = { enabled = true },
+	gitbrowse = { enabled = true },
+	terminal = { enabled = true },
+	rename = { enabled = true },
+	toggle = { enabled = true },
+	scratch = { enabled = true },
+	words = { enabled = true },
+	statuscolumn = { enabled = true },
+})
+-- SnacksPickerDir defaults to NonText (#504945 on retrobox); Comment (#928374) is readable.
+vim.api.nvim_set_hl(0, "SnacksPickerDir", { link = "Comment" })
+vim.keymap.set("n", "<leader>go", function()
+	Snacks.gitbrowse.open()
+end, { desc = "Open in browser (gitbrowse)" })
+vim.keymap.set("n", "<leader>.", function()
+	Snacks.scratch()
+end, { desc = "Toggle scratch buffer" })
+vim.keymap.set("n", "]r", function()
+	Snacks.words.jump(1)
+end, { desc = "Next LSP reference" })
+vim.keymap.set("n", "[r", function()
+	Snacks.words.jump(-1)
+end, { desc = "Previous LSP reference" })
+Snacks.toggle.diagnostics():map("<leader>ud")
+Snacks.toggle.option("spell"):map("<leader>us")
+Snacks.toggle.option("wrap"):map("<leader>uw")
+Snacks.toggle.option("relativenumber"):map("<leader>un")
+vim.keymap.set("n", "<leader>tt", function()
+	Snacks.terminal.toggle()
+end, { desc = "Toggle terminal" })
+vim.keymap.set("n", "<leader>z", function()
+	Snacks.zen()
+end, { desc = "Toggle zen mode (Snacks)" })
 require("hardtime").setup({
 	restriction_mode = "hint",
 	disabled_keys = { ["<Up>"] = false, ["<Down>"] = false, ["<Left>"] = false, ["<Right>"] = false },
@@ -366,38 +533,90 @@ vim.keymap.set(
 vim.keymap.set("n", "<leader>xL", "<cmd>Trouble loclist toggle<cr>", { desc = "Location List (Trouble)" })
 vim.keymap.set("n", "<leader>xQ", "<cmd>Trouble qflist toggle<cr>", { desc = "Quickfix List (Trouble)" })
 
-local actions = require("telescope.actions")
-require("telescope").setup({
-	defaults = {
-		mappings = {
-			i = {
-				["<C-k>"] = actions.move_selection_previous,
-				["<C-j>"] = actions.move_selection_next,
-				["<C-q>"] = actions.smart_send_to_qflist + actions.open_qflist,
-			},
-		},
-	},
-})
-local telescope_builtin = require("telescope.builtin")
-vim.keymap.set("n", "<leader>ff", telescope_builtin.find_files, { desc = "Telescope find files" })
-vim.keymap.set("n", "<leader>fo", telescope_builtin.oldfiles, { desc = "Telescope Oldfiles" })
-vim.keymap.set("n", "<leader>fq", telescope_builtin.quickfix, { desc = "Telescope Quickfix" })
-vim.keymap.set("n", "<leader>fg", telescope_builtin.live_grep, { desc = "Telescope live grep" })
-vim.keymap.set("n", "<leader>fb", telescope_builtin.buffers, { desc = "Telescope buffers" })
-vim.keymap.set("n", "<leader>fh", telescope_builtin.help_tags, { desc = "Telescope help tags" })
+-- Snacks.picker defaults already map <C-j>/<C-k> (navigate) and <C-q> (qflist) in the picker.
+vim.keymap.set("n", "<leader>ff", function()
+	Snacks.picker.files({ cwd = picker_root() })
+end, { desc = "Find files" })
+vim.keymap.set("n", "<leader>fo", function()
+	Snacks.picker.recent()
+end, { desc = "Recent files" })
+vim.keymap.set("n", "<leader>fq", function()
+	Snacks.picker.qflist()
+end, { desc = "Quickfix" })
+vim.keymap.set("n", "<leader>fg", function()
+	Snacks.picker.grep({ cwd = picker_root() })
+end, { desc = "Live grep" })
+vim.keymap.set("n", "<leader>fb", function()
+	Snacks.picker.buffers()
+end, { desc = "Buffers" })
+vim.keymap.set("n", "<leader>fh", function()
+	Snacks.picker.help()
+end, { desc = "Help tags" })
+vim.keymap.set("n", "<leader>fH", function()
+	Snacks.picker.highlights()
+end, { desc = "Highlights" })
 vim.keymap.set("n", "<leader>fm", function()
-	telescope_builtin.man_pages({ sections = { "ALL" } })
-end, { desc = "Telescope man pages" })
+	Snacks.picker.man()
+end, { desc = "Man pages" })
 vim.keymap.set("n", "<leader>fc", function()
-	telescope_builtin.grep_string({ search = vim.fn.expand("%:t:r") })
+	Snacks.picker.grep({ cwd = picker_root(), search = vim.fn.expand("%:t:r") })
 end, { desc = "Find current file" })
-vim.keymap.set("n", "<leader>fs", function()
-	telescope_builtin.grep_string({})
+-- <leader>fs is buffer-local LSP symbols once an LSP attaches (lsp.lua); keep grep_word on <leader>fS.
+vim.keymap.set("n", "<leader>fS", function()
+	Snacks.picker.grep_word({ cwd = picker_root() })
 end, { desc = "Find current string" })
 vim.keymap.set("n", "<leader>fx", function()
-	telescope_builtin.diagnostics({ bufnr = 0 })
-end, { desc = "Telescope document diagnostics" })
-vim.keymap.set("n", "<leader>fX", telescope_builtin.diagnostics, { desc = "Telescope workspace diagnostics" })
+	Snacks.picker.diagnostics_buffer()
+end, { desc = "Document diagnostics" })
+vim.keymap.set("n", "<leader>fX", function()
+	Snacks.picker.diagnostics()
+end, { desc = "Workspace diagnostics" })
+vim.keymap.set("n", "<leader>fu", function()
+	Snacks.picker.undo()
+end, { desc = "Undo tree" })
+vim.keymap.set("n", "<leader>fj", function()
+	Snacks.picker.jumps()
+end, { desc = "Jumps" })
+vim.keymap.set("n", "<leader>fR", function()
+	Snacks.picker.registers()
+end, { desc = "Registers" })
+vim.keymap.set("n", "<leader>fK", function()
+	Snacks.picker.keymaps()
+end, { desc = "Keymaps" })
+vim.keymap.set("n", "<leader>fa", function()
+	Snacks.picker.autocmds()
+end, { desc = "Autocmds" })
+vim.keymap.set("n", "<leader>fC", function()
+	Snacks.picker.command_history()
+end, { desc = "Command history" })
+vim.keymap.set("n", "<leader>fl", function()
+	Snacks.picker.lines()
+end, { desc = "Lines in buffer" })
+vim.keymap.set("n", "<leader>fp", function()
+	Snacks.picker.projects()
+end, { desc = "Projects" })
+vim.keymap.set("n", "<leader>fT", function()
+	Snacks.picker.todo_comments()
+end, { desc = "TODO comments" })
+vim.keymap.set("n", "<leader>fv", function()
+	local items = {}
+	for _, path in ipairs(require("mini.visits").list_paths()) do
+		table.insert(items, { text = path, file = path })
+	end
+	Snacks.picker.pick({ title = "Visited paths", items = items, format = "file" })
+end, { desc = "Visited paths (frecency)" })
+vim.keymap.set("n", "<leader>fL", function()
+	require("mini.visits").select_label()
+end, { desc = "Visited labels" })
+vim.keymap.set("n", "<leader>gs", function()
+	Snacks.picker.git_status()
+end, { desc = "Git status" })
+vim.keymap.set("n", "<leader>gl", function()
+	Snacks.picker.git_log()
+end, { desc = "Git log" })
+vim.keymap.set("n", "<leader>gb", function()
+	Snacks.picker.git_branches()
+end, { desc = "Git branches" })
 
 require("diffview").setup({})
 require("neogit").setup({})
@@ -410,71 +629,85 @@ require("orgmode").setup({
 
 require("sniprun").setup({})
 
-local oil = require("oil")
-oil.setup({
-	keymaps = {
-		["<CR>"] = {
-			callback = function()
-				local entry, dir = oil.get_cursor_entry(), oil.get_current_dir()
-				if not (vim.w.oil_sidebar and entry and entry.type ~= "directory" and dir) then
-					return oil.select()
-				end
-				vim.cmd("wincmd p")
-				if vim.w.oil_sidebar then
-					vim.cmd("botright vsplit")
-					vim.w.oil_sidebar = nil
-				end
-				vim.cmd.edit(vim.fn.fnameescape(dir .. entry.name))
-			end,
-			desc = "Open entry (sidebar: in main window)",
-			mode = "n",
-		},
-	},
-})
-vim.keymap.set("n", "-", "<cmd>Oil<cr>", { desc = "Open parent directory" })
-
-local function sidebar_width()
-	return math.floor(vim.o.columns * 0.2)
+-- mini.files: dotfiles hidden by default (like oil was), toggle with g. inside the explorer.
+local minifiles_show_dotfiles = false
+local minifiles_filter_hide = function(fs_entry)
+	return not vim.startswith(fs_entry.name, ".")
 end
-vim.keymap.set("n", "<leader>e", function()
-	local wins = vim.api.nvim_tabpage_list_wins(0)
-	for _, win in ipairs(wins) do
-		if vim.w[win].oil_sidebar then
-			if win ~= vim.api.nvim_get_current_win() then
-				vim.api.nvim_set_current_win(win)
-			elseif #wins > 1 then
-				vim.api.nvim_win_close(win, false)
-			end
-			return
+local minifiles_filter_show = function(_)
+	return true
+end
+require("mini.files").setup({
+	content = { filter = minifiles_filter_hide },
+	options = { use_as_default_explorer = true },
+	windows = { preview = true, width_focus = 50, width_nofocus = 15, width_preview = 60 },
+	mappings = { go_in_plus = "<CR>" },
+})
+vim.api.nvim_create_autocmd("User", {
+	pattern = "MiniFilesBufferCreate",
+	callback = function(args)
+		local buf_id = args.data.buf_id
+		vim.keymap.set("n", "g.", function()
+			minifiles_show_dotfiles = not minifiles_show_dotfiles
+			MiniFiles.refresh({
+				content = {
+					filter = minifiles_show_dotfiles and minifiles_filter_show or minifiles_filter_hide,
+				},
+			})
+		end, { buffer = buf_id, desc = "Toggle dotfiles" })
+		local map_split = function(lhs, direction)
+			vim.keymap.set("n", lhs, function()
+				local cur_target = MiniFiles.get_explorer_state().target_window
+				local new_target = vim.api.nvim_win_call(cur_target, function()
+					vim.cmd(direction .. " split")
+					return vim.api.nvim_get_current_win()
+				end)
+				MiniFiles.set_target_window(new_target)
+			end, { buffer = buf_id, desc = "Open in " .. direction })
 		end
-	end
+		map_split("<C-s>", "belowright horizontal")
+		map_split("<C-v>", "belowright vertical")
+		map_split("<C-t>", "tab")
+		vim.keymap.set("n", "gs", function()
+			local cur_entry_path = MiniFiles.get_fs_entry().path
+			local prefills = { paths = vim.fs.dirname(cur_entry_path) }
+			local grug_far = require("grug-far")
+			if not grug_far.has_instance("explorer") then
+				grug_far.open({
+					instanceName = "explorer",
+					prefills = prefills,
+					staticTitle = "Find and Replace from Explorer",
+				})
+			else
+				grug_far.get_instance("explorer"):open()
+				grug_far.get_instance("explorer"):update_input_values(prefills, false)
+			end
+		end, { buffer = buf_id, desc = "Search and replace in directory (grug-far)" })
+	end,
+})
+-- LSP-integrated rename: mini.files renames update imports/references via willRenameFiles.
+vim.api.nvim_create_autocmd("User", {
+	pattern = "MiniFilesActionRename",
+	callback = function(event)
+		Snacks.rename.on_rename_file(event.data.from, event.data.to)
+	end,
+})
+local function minifiles_target()
 	local name = vim.api.nvim_buf_get_name(0)
-	local dir = oil.get_current_dir()
-		or (vim.bo.buftype == "" and name ~= "" and vim.fs.dirname(name))
-		or vim.fn.getcwd()
-	vim.cmd("topleft vsplit")
-	vim.w.oil_sidebar = true
-	vim.wo.winfixwidth = true
-	vim.api.nvim_win_set_width(0, sidebar_width())
-	oil.open(dir)
-end, { desc = "Toggle oil sidebar" })
-vim.api.nvim_create_autocmd("BufWinEnter", {
-	pattern = "oil://*",
-	callback = function(ev)
-		if vim.w.oil_sidebar then
-			vim.bo[ev.buf].buflisted = false
-		end
-	end,
-})
-vim.api.nvim_create_autocmd("VimResized", {
-	callback = function()
-		for _, win in ipairs(vim.api.nvim_tabpage_list_wins(0)) do
-			if vim.w[win].oil_sidebar then
-				vim.api.nvim_win_set_width(win, sidebar_width())
-			end
-		end
-	end,
-})
+	if vim.bo.buftype == "" and name ~= "" then
+		return name
+	end
+	return vim.fn.getcwd()
+end
+vim.keymap.set("n", "-", function()
+	MiniFiles.open(minifiles_target())
+end, { desc = "Open parent directory (mini.files)" })
+
+vim.keymap.set("n", "<leader>e", function()
+	if MiniFiles.close() == nil then
+		MiniFiles.open(minifiles_target())
+	end
+end, { desc = "Toggle file explorer (mini.files)" })
 
 require("tabnv").setup({})
 vim.keymap.set("n", "<leader><leader>n", "<cmd>tabnew<cr>", { desc = "New buffer (tab)" })
@@ -506,25 +739,105 @@ vim.keymap.set("n", "<C-S-N>", function()
 	harpoon:list():next()
 end, { desc = "Harpoon: next file" })
 
-local function harpoon_telescope(harpoon_files)
-	local conf = require("telescope.config").values
-	local file_paths = {}
+local function harpoon_snacks(harpoon_files)
+	local items = {}
 	for _, item in ipairs(harpoon_files.items) do
-		table.insert(file_paths, item.value)
+		table.insert(items, { text = item.value, file = item.value })
 	end
-
-	require("telescope.pickers")
-		.new({}, {
-			prompt_title = "Harpoon",
-			finder = require("telescope.finders").new_table({
-				results = file_paths,
-			}),
-			previewer = conf.file_previewer({}),
-			sorter = conf.generic_sorter({}),
-		})
-		:find()
+	Snacks.picker.pick({ title = "Harpoon", items = items, format = "file" })
 end
 
 vim.keymap.set("n", "<C-e>", function()
-	harpoon_telescope(harpoon:list())
-end, { desc = "Harpoon: open Telescope window" })
+	harpoon_snacks(harpoon:list())
+end, { desc = "Harpoon: open picker" })
+
+-- Project-wide find & replace (ripgrep engine; rg must be on PATH).
+require("grug-far").setup({})
+vim.keymap.set({ "n", "x" }, "<leader>rw", function()
+	require("grug-far").open({
+		prefills = { search = vim.fn.expand("<cword>") },
+		visualSelectionUsage = "auto-detect",
+	})
+end, { desc = "Replace word under cursor (grug-far)" })
+vim.keymap.set({ "n", "x" }, "<leader>rs", function()
+	require("grug-far").open({ visualSelectionUsage = "auto-detect" })
+end, { desc = "Replace selection (grug-far)" })
+vim.keymap.set("n", "<leader>rf", function()
+	require("grug-far").open({ prefills = { paths = vim.fn.expand("%") } })
+end, { desc = "Replace in current file (grug-far)" })
+
+-- Multiple cursors. Leader-based on purpose: <C-n>/<C-s> etc. are harpoon above.
+do
+	local mc = require("multicursor-nvim")
+	mc.setup()
+	local set = vim.keymap.set
+	set({ "n", "x" }, "<leader>mn", function()
+		mc.matchAddCursor(1)
+	end, { desc = "MultiCursor: add next match" })
+	set({ "n", "x" }, "<leader>mN", function()
+		mc.matchAddCursor(-1)
+	end, { desc = "MultiCursor: add previous match" })
+	set({ "n", "x" }, "<leader>ms", function()
+		mc.matchSkipCursor(1)
+	end, { desc = "MultiCursor: skip next match" })
+	set({ "n", "x" }, "<leader>mS", function()
+		mc.matchSkipCursor(-1)
+	end, { desc = "MultiCursor: skip previous match" })
+	set({ "n", "x" }, "<leader>ma", function()
+		mc.matchAllAddCursors()
+	end, { desc = "MultiCursor: add all matches" })
+	set({ "n", "x" }, "<leader>mj", function()
+		mc.lineAddCursor(1)
+	end, { desc = "MultiCursor: add cursor below" })
+	set({ "n", "x" }, "<leader>mk", function()
+		mc.lineAddCursor(-1)
+	end, { desc = "MultiCursor: add cursor above" })
+	set({ "n", "x" }, "<leader>mJ", function()
+		mc.lineSkipCursor(1)
+	end, { desc = "MultiCursor: skip line below" })
+	set({ "n", "x" }, "<leader>mK", function()
+		mc.lineSkipCursor(-1)
+	end, { desc = "MultiCursor: skip line above" })
+	set({ "n", "x" }, "<leader>mi", mc.operator, { desc = "MultiCursor: operator (e.g. miwap)" })
+	set("n", "<C-leftmouse>", mc.handleMouse)
+	set("n", "<C-leftdrag>", mc.handleMouseDrag)
+	set("n", "<C-leftrelease>", mc.handleMouseRelease)
+	mc.addKeymapLayer(function(layerSet)
+		layerSet({ "n", "x" }, "<left>", mc.prevCursor)
+		layerSet({ "n", "x" }, "<right>", mc.nextCursor)
+		layerSet({ "n", "x" }, "<leader>x", mc.deleteCursor)
+		layerSet("n", "<esc>", function()
+			if not mc.cursorsEnabled() then
+				mc.enableCursors()
+			else
+				mc.clearCursors()
+			end
+		end)
+	end)
+	vim.api.nvim_set_hl(0, "MultiCursorCursor", { reverse = true })
+	vim.api.nvim_set_hl(0, "MultiCursorVisual", { link = "Visual" })
+	vim.api.nvim_set_hl(0, "MultiCursorSign", { link = "SignColumn" })
+	vim.api.nvim_set_hl(0, "MultiCursorMatchPreview", { link = "Search" })
+	vim.api.nvim_set_hl(0, "MultiCursorDisabledCursor", { reverse = true })
+	vim.api.nvim_set_hl(0, "MultiCursorDisabledVisual", { link = "Visual" })
+	vim.api.nvim_set_hl(0, "MultiCursorDisabledSign", { link = "SignColumn" })
+end
+
+-- Task runner: templates for make/cargo/go/npm/etc. Strategy defaults to terminal.
+require("overseer").setup({})
+vim.keymap.set("n", "<leader>oo", "<cmd>OverseerToggle<cr>", { desc = "Tasks: toggle overseer" })
+vim.keymap.set("n", "<leader>or", "<cmd>OverseerRun<cr>", { desc = "Tasks: run template" })
+vim.keymap.set("n", "<leader>ob", function()
+	require("overseer").run_task({ tags = { require("overseer").TAG.BUILD } })
+end, { desc = "Tasks: build" })
+vim.keymap.set("n", "<leader>oq", "<cmd>OverseerQuickAction<cr>", { desc = "Tasks: quick action" })
+
+-- TODO/FIXME highlighting + listing (mini.hipatterns still highlights TODO/NOTE/HACK inline).
+require("todo-comments").setup({})
+vim.keymap.set("n", "<leader>xt", "<cmd>Trouble todo toggle<cr>", { desc = "TODO comments (Trouble)" })
+vim.keymap.set("n", "]T", function()
+	require("todo-comments").jump_next()
+end, { desc = "Next TODO comment" })
+vim.keymap.set("n", "[T", function()
+	require("todo-comments").jump_prev()
+end, { desc = "Previous TODO comment" })

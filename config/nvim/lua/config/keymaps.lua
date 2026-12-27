@@ -46,7 +46,4 @@ vim.keymap.set("n", "<leader>pa", function() -- show file path
 end, { desc = "Copy full file path" })
 
 vim.keymap.set("t", "<Esc>", "<C-\\><C-n>", { desc = "Terminal normal mode" })
-
-vim.keymap.set("n", "<leader>td", function()
-	vim.diagnostic.enable(not vim.diagnostic.is_enabled())
-end, { desc = "Toggle diagnostics" })
+-- Diagnostics toggle lives with the other toggles: <leader>ud (Snacks.toggle, plugins.lua).

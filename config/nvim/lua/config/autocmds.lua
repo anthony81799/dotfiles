@@ -22,6 +22,13 @@ vim.api.nvim_create_autocmd("BufWritePre", {
 		"*.cpp",
 		"*.h",
 		"*.hpp",
+		"*.rs",
+		"*.vue",
+		"*.svelte",
+		"*.toml",
+		"*.yaml",
+		"*.yml",
+		"*.md",
 	},
 	callback = function(args)
 		-- avoid formatting non-file buffers (helps prevent weird write prompts)
@@ -35,14 +42,18 @@ vim.api.nvim_create_autocmd("BufWritePre", {
 			return
 		end
 
-		local has_efm = false
+		-- Prefer efm (linters/formatters per language); fall back to rust-analyzer,
+		-- which has no efm entry. Other servers (gopls, ts_ls, ...) keep their hands off.
+		local formatter = nil
 		for _, c in ipairs(vim.lsp.get_clients({ bufnr = args.buf })) do
 			if c.name == "efm" then
-				has_efm = true
+				formatter = "efm"
 				break
+			elseif c.name == "rust-analyzer" then
+				formatter = "rust-analyzer"
 			end
 		end
-		if not has_efm then
+		if not formatter then
 			return
 		end
 
@@ -50,7 +61,7 @@ vim.api.nvim_create_autocmd("BufWritePre", {
 			bufnr = args.buf,
 			timeout_ms = 2000,
 			filter = function(c)
-				return c.name == "efm"
+				return c.name == formatter
 			end,
 		})
 	end,

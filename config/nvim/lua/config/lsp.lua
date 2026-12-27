@@ -1,5 +1,4 @@
 local augroup = vim.api.nvim_create_augroup("UserLsp", { clear = true })
-local telescope_builtin = require("telescope.builtin")
 
 local diagnostic_signs = {
 	Error = "\u{f057} ",
@@ -40,6 +39,7 @@ local function set_retrobox_diagnostic_colors()
 		blue = "#83a598",
 		aqua = "#8ec07c",
 		green = "#b8bb26",
+		gray = "#928374",
 	}
 
 	vim.api.nvim_set_hl(0, "DiagnosticError", { fg = palette.red })
@@ -52,6 +52,7 @@ local function set_retrobox_diagnostic_colors()
 	vim.api.nvim_set_hl(0, "DiagnosticUnderlineWarn", { sp = palette.orange, underline = true })
 	vim.api.nvim_set_hl(0, "DiagnosticUnderlineInfo", { sp = palette.blue, underline = true })
 	vim.api.nvim_set_hl(0, "DiagnosticUnderlineHint", { sp = palette.aqua, underline = true })
+	vim.api.nvim_set_hl(0, "LspInlayHint", { fg = palette.gray, italic = true })
 end
 
 -- Mason hardcodes its own accent palette (gold/cyan/gray on #222222) instead of
@@ -115,9 +116,11 @@ local function lsp_on_attach(ev)
 		vim.keymap.set("n", lhs, rhs, vim.tbl_extend("force", opts, { desc = desc }))
 	end
 
-	map("<leader>gd", telescope_builtin.lsp_definitions, "Telescope LSP definitions")
+	map("<leader>gd", function()
+		Snacks.picker.lsp_definitions()
+	end, "LSP definitions")
 
-	map("<leader>gD", vim.lsp.buf.definition, "Go to definition")
+	map("<leader>gD", vim.lsp.buf.declaration, "Go to declaration")
 
 	map("<leader>gS", function()
 		vim.cmd("vsplit")
@@ -125,6 +128,16 @@ local function lsp_on_attach(ev)
 	end, "Go to definition in vertical split")
 
 	map("<leader>ca", vim.lsp.buf.code_action, "Code action")
+	map("<leader>cc", vim.lsp.codelens.run, "Run code lens")
+	map("<leader>cf", function()
+		vim.lsp.buf.format({ bufnr = bufnr })
+	end, "Format buffer")
+	map("<leader>gi", function()
+		Snacks.picker.lsp_incoming_calls()
+	end, "LSP incoming calls")
+	map("<leader>gO", function()
+		Snacks.picker.lsp_outgoing_calls()
+	end, "LSP outgoing calls")
 	map("<leader>rn", vim.lsp.buf.rename, "Rename symbol")
 
 	map("<leader>D", function()
@@ -143,11 +156,24 @@ local function lsp_on_attach(ev)
 
 	map("K", vim.lsp.buf.hover, "Hover documentation")
 
-	map("<leader>fr", telescope_builtin.lsp_references, "Telescope LSP references")
-	map("<leader>ft", telescope_builtin.lsp_type_definitions, "Telescope LSP type definitions")
-	map("<leader>fs", telescope_builtin.lsp_document_symbols, "Telescope LSP document symbols")
-	map("<leader>fw", telescope_builtin.lsp_workspace_symbols, "Telescope LSP workspace symbols")
-	map("<leader>fi", telescope_builtin.lsp_implementations, "Telescope LSP implementations")
+	map("<leader>fr", function()
+		Snacks.picker.lsp_references()
+	end, "LSP references")
+	map("<leader>ft", function()
+		Snacks.picker.lsp_type_definitions()
+	end, "LSP type definitions")
+	map("<leader>fs", function()
+		Snacks.picker.lsp_symbols()
+	end, "LSP document symbols")
+	map("<leader>fw", function()
+		Snacks.picker.lsp_workspace_symbols()
+	end, "LSP workspace symbols")
+	map("<leader>fi", function()
+		Snacks.picker.lsp_implementations()
+	end, "LSP implementations")
+	map("<leader>uh", function()
+		vim.lsp.inlay_hint.enable(not vim.lsp.inlay_hint.is_enabled({ bufnr = bufnr }), { bufnr = bufnr })
+	end, "Toggle inlay hints")
 
 	if client:supports_method("textDocument/codeAction", bufnr) then
 		map("<leader>oi", function()
@@ -178,6 +204,8 @@ require("blink.cmp").setup({
 		["<C-k>"] = { "select_prev", "fallback" },
 		["<Down>"] = { "select_next", "fallback" },
 		["<Up>"] = { "select_prev", "fallback" },
+		["<Tab>"] = { "snippet_forward", "fallback" },
+		["<S-Tab>"] = { "snippet_backward", "fallback" },
 	},
 	appearance = { nerd_font_variant = "mono" },
 	completion = {
@@ -188,7 +216,9 @@ require("blink.cmp").setup({
 		},
 	},
 	cmdline = { enabled = false },
-	sources = { default = { "lsp", "path", "buffer" } },
+	signature = { enabled = true },
+	snippets = { preset = "mini_snippets" },
+	sources = { default = { "lsp", "path", "snippets", "buffer" } },
 	fuzzy = {
 		implementation = "prefer_rust",
 		prebuilt_binaries = { download = true },
@@ -203,21 +233,107 @@ vim.lsp.config("lua_ls", {
 	settings = {
 		Lua = {
 			diagnostics = { globals = { "vim" } },
+			inlayHints = { enable = true },
 			telemetry = { enable = false },
 		},
 	},
 })
-vim.lsp.config("pyright", {})
+-- basedpyright (not stock pyright): implements inlay hints natively.
+vim.lsp.config("basedpyright", {
+	settings = {
+		basedpyright = {
+			analysis = {
+				typeCheckingMode = "standard",
+				inlayHints = {
+					variableTypes = true,
+					functionReturnTypes = true,
+					callArgumentNames = false,
+				},
+			},
+		},
+	},
+})
 vim.lsp.config("bashls", {})
-vim.lsp.config("ts_ls", {})
-vim.lsp.config("gopls", {})
+local ts_inlay = {
+	includeInlayParameterNames = "none",
+	includeInlayFunctionParameterTypeHints = true,
+	includeInlayVariableTypeHints = true,
+	includeInlayPropertyDeclarationTypeHints = true,
+	includeInlayFunctionLikeReturnTypeHints = true,
+	includeInlayEnumMemberValueHints = true,
+}
+-- Vue language server runs in hybrid mode (template/CSS/HTML only); TS in .vue
+-- files needs ts_ls loaded with @vue/typescript-plugin from the Mason install.
+local vue_plugin_path = vim.fn.stdpath("data")
+	.. "/mason/packages/vue-language-server/node_modules/@vue/language-server"
+vim.lsp.config("ts_ls", {
+	filetypes = { "javascript", "javascriptreact", "typescript", "typescriptreact", "vue" },
+	init_options = {
+		plugins = {
+			{
+				name = "@vue/typescript-plugin",
+				location = vue_plugin_path,
+				languages = { "vue" },
+			},
+		},
+	},
+	settings = {
+		typescript = { inlayHints = ts_inlay },
+		javascript = { inlayHints = ts_inlay },
+	},
+})
+vim.lsp.config("gopls", {
+	settings = {
+		gopls = {
+			staticcheck = true,
+			inlayHints = {
+				assignVariableTypes = true,
+				compositeLiteralFields = true,
+				compositeLiteralTypes = true,
+				constantValues = true,
+				parameterNames = false,
+				rangeVariableTypes = true,
+			},
+		},
+	},
+})
 vim.lsp.config("clangd", {
 	filetypes = { "c", "cpp", "objc", "objcpp", "cuda" },
 })
+vim.lsp.config("html", {})
+vim.lsp.config("cssls", {})
+vim.lsp.config("jsonls", {
+	settings = {
+		json = { validate = { enable = true } },
+	},
+})
+vim.lsp.config("vue_ls", {})
+vim.lsp.config("svelte", {})
+-- Mason's emmet-language-server package ships `emmet-language-server`, not lspconfig's default `emmet-ls`.
+vim.lsp.config("emmet_ls", {
+	cmd = { "emmet-language-server", "--stdio" },
+	root_markers = { ".git", "package.json" },
+})
+vim.lsp.config("yamlls", {
+	settings = {
+		yaml = { schemaStore = { enable = true } },
+	},
+})
+vim.lsp.config("taplo", {})
+vim.lsp.config("marksman", {})
 
 vim.g.rustaceanvim = {
 	server = {
 		capabilities = require("blink.cmp").get_lsp_capabilities(),
+		settings = {
+			rust = {
+				inlayHints = {
+					typeHints = { enable = true },
+					parameterHints = { enable = false },
+					chainingHints = { enable = true },
+				},
+			},
+		},
 	},
 }
 
@@ -289,10 +405,21 @@ end
 
 vim.lsp.enable({
 	"lua_ls",
-	"pyright",
+	"basedpyright",
 	"bashls",
 	"ts_ls",
 	"gopls",
 	"clangd",
 	"efm",
+	"html",
+	"cssls",
+	"jsonls",
+	"vue_ls",
+	"svelte",
+	"emmet_ls",
+	"yamlls",
+	"taplo",
+	"marksman",
 })
+
+vim.lsp.inlay_hint.enable(true)
