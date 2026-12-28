@@ -1,3 +1,5 @@
+local Snacks = require("snacks")
+
 local augroup = vim.api.nvim_create_augroup("UserLsp", { clear = true })
 
 local diagnostic_signs = {
@@ -30,15 +32,14 @@ vim.diagnostic.config({
 	},
 })
 
--- Neovim's default Diagnostic* highlights don't match retrobox's palette;
--- re-derive them from retrobox's colors so diagnostics blend with the theme.
+-- Diagnostic* highlights use the terminal palette (alacritty.toml) exactly.
 local function set_retrobox_diagnostic_colors()
 	local palette = {
-		red = "#fb5944",
-		orange = "#fe8019",
-		blue = "#83a598",
-		aqua = "#8ec07c",
-		green = "#b8bb26",
+		red = "#ea6962",
+		orange = "#d8a657",
+		blue = "#7daea3",
+		aqua = "#89b482",
+		green = "#a9b665",
 		gray = "#928374",
 	}
 
@@ -55,14 +56,14 @@ local function set_retrobox_diagnostic_colors()
 	vim.api.nvim_set_hl(0, "LspInlayHint", { fg = palette.gray, italic = true })
 end
 
--- Mason hardcodes its own accent palette (gold/cyan/gray on #222222) instead of
--- linking to theme groups; re-derive it from retrobox's colors so its UI blends in.
+-- Mason hardcodes its own accent palette instead of linking to theme groups;
+-- re-derive it from the terminal palette so its UI blends in.
 local function set_retrobox_mason_colors()
 	local palette = {
-		bg = "#1c1c1c",
+		bg = "#282828",
 		gray = "#928374",
-		green = "#b8bb26",
-		orange = "#fe8019",
+		green = "#a9b665",
+		orange = "#d8a657",
 	}
 
 	vim.api.nvim_set_hl(0, "MasonHeader", { bold = true, fg = palette.bg, bg = palette.orange })
@@ -84,7 +85,7 @@ end
 vim.api.nvim_create_autocmd("ColorScheme", {
 	group = augroup,
 	pattern = "retrobox",
-	desc = "Re-derive diagnostic and Mason colors from the retrobox palette",
+	desc = "Re-derive diagnostic and Mason colors from the terminal palette",
 	callback = function()
 		set_retrobox_diagnostic_colors()
 		set_retrobox_mason_colors()
@@ -232,7 +233,7 @@ vim.lsp.config["*"] = {
 vim.lsp.config("lua_ls", {
 	settings = {
 		Lua = {
-			diagnostics = { globals = { "vim" } },
+			diagnostics = { globals = { "vim", "MiniFiles" } },
 			inlayHints = { enable = true },
 			telemetry = { enable = false },
 		},
@@ -339,6 +340,11 @@ vim.g.rustaceanvim = {
 
 do
 	local luacheck = require("efmls-configs.linters.luacheck")
+	-- Pin the rc: luacheck on stdin otherwise only finds .luacheckrc when nvim's cwd is the config dir.
+	luacheck.lintCommand = require("efmls-configs.fs").executable("luacheck")
+		.. " --codes --no-color --quiet --config "
+		.. vim.fn.stdpath("config")
+		.. "/.luacheckrc -"
 	local stylua = require("efmls-configs.formatters.stylua")
 
 	local flake8 = require("efmls-configs.linters.flake8")

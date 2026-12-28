@@ -102,6 +102,9 @@ local function fill()
 end
 
 local workspace = require("tabnv.workspace")
+-- NickvanDyke/opencode.nvim plugin's statusline component (module "opencode"
+-- from the plugin, not lua/config/opencode.lua which is "config.opencode").
+local opencode_statusline = require("opencode").statusline
 
 require("lualine").setup({
 	options = {
@@ -126,7 +129,7 @@ require("lualine").setup({
 			file_type,
 			file_size,
 		},
-		lualine_x = { { require("opencode").statusline }, location },
+		lualine_x = { { opencode_statusline }, location },
 		lualine_y = {},
 		lualine_z = {},
 	},

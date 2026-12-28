@@ -74,6 +74,8 @@ vim.pack.add({
 	"https://github.com/folke/todo-comments.nvim",
 })
 
+local Snacks = require("snacks")
+
 local setup_treesitter = function()
 	local treesitter = require("nvim-treesitter")
 	treesitter.setup({})
@@ -130,7 +132,7 @@ require("mini.comment").setup({})
 require("mini.move").setup({})
 require("mini.surround").setup({})
 -- mini.cursorword removed: snacks.words (below) highlights LSP references instead.
-require("mini.indentscope").setup({})
+-- mini.indentscope removed: snacks.indent + snacks.scope (below) draw the scope and provide ii/ai.
 -- Don't pair next to word characters (opening before a word, closing quote after one)
 local skip_next = "[^%w%%%'%[%\"%.%`%$]"
 require("mini.pairs").setup({
@@ -145,17 +147,17 @@ require("mini.pairs").setup({
 })
 require("mini.trailspace").setup({})
 vim.keymap.set("n", "<leader>tw", require("mini.trailspace").trim, { desc = "Trim trailing whitespace" })
-require("mini.bufremove").setup({})
+-- mini.bufremove removed: Snacks.bufdelete does the same (delete keeping window layout).
 vim.keymap.set("n", "<leader>bd", function()
-	require("mini.bufremove").delete()
+	Snacks.bufdelete.delete()
 end, { desc = "Delete buffer (keep window)" })
 vim.keymap.set("n", "<leader>bD", function()
-	require("mini.bufremove").delete(0, true)
+	Snacks.bufdelete.delete({ force = true })
 end, { desc = "Force delete buffer (keep window)" })
 require("mini.splitjoin").setup({})
 require("mini.align").setup({})
 require("mini.cmdline").setup({})
-require("mini.input").setup({})
+-- mini.input removed: snacks.input (below) is the better vim.ui.input.
 require("mini.jump2d").setup({})
 require("mini.jump").setup({})
 require("mini.bracketed").setup({
@@ -166,13 +168,11 @@ require("mini.operators").setup({
 	exchange = { prefix = "gX" },
 	replace = { prefix = "gR" },
 })
+-- TODO/FIXME/NOTE/HACK highlighting removed here: todo-comments.nvim (below) owns those;
+-- mini.hipatterns only adds hex colors now.
 local hipatterns = require("mini.hipatterns")
 hipatterns.setup({
 	highlighters = {
-		fixme = { pattern = "%f[%w]()FIXME()%f[%W]", group = "MiniHipatternsFixme" },
-		hack = { pattern = "%f[%w]()HACK()%f[%W]", group = "MiniHipatternsHack" },
-		todo = { pattern = "%f[%w]()TODO()%f[%W]", group = "MiniHipatternsTodo" },
-		note = { pattern = "%f[%w]()NOTE()%f[%W]", group = "MiniHipatternsNote" },
 		hex_color = hipatterns.gen_highlighter.hex_color(),
 	},
 })
@@ -191,7 +191,7 @@ end, { desc = "Read session" })
 vim.keymap.set("n", "<leader>Sd", function()
 	require("mini.sessions").select("delete")
 end, { desc = "Delete session" })
-require("mini.notify").setup({})
+-- mini.notify removed: snacks.notifier (below) replaces vim.notify.
 -- mini.snippets: engine only; friendly-snippets (vim.pack above) supplies the content.
 -- blink.cmp consumes this via preset = "mini_snippets" (see lsp.lua).
 do
@@ -345,7 +345,7 @@ starter.setup({
 			Snacks.picker.grep({ cwd = picker_root() })
 		end),
 		starter_action("e", "\u{f07c}", "Explore", function()
-			require("mini.files").open()
+			Snacks.explorer({ cwd = picker_root() })
 		end),
 		starter_action("n", "\u{e725}", "Neogit", "Neogit"),
 		starter_action("b", "\u{f15b}", "Blank buffer", "enew"),
@@ -367,7 +367,7 @@ require("mini.diff").setup({
 	},
 })
 
-require("mini.git").setup({})
+-- mini.git removed: Snacks.git.blame_line shows the commit for the cursor line (<leader>hb below).
 
 local MiniDiff = require("mini.diff")
 vim.keymap.set("n", "]h", function()
@@ -381,7 +381,7 @@ vim.keymap.set("n", "<leader>hp", function()
 	MiniDiff.toggle_overlay()
 end, { desc = "Preview diff overlay" })
 vim.keymap.set("n", "<leader>hb", function()
-	require("mini.git").show_at_cursor()
+	Snacks.git.blame_line()
 end, { desc = "Git blame/show" })
 
 local miniclue = require("mini.clue")
@@ -456,10 +456,24 @@ require("mason-tool-installer").setup({
 
 require("snacks").setup({
 	bigfile = { enabled = true },
-	-- Neovide is a GUI client, not a terminal emulator: it cannot render the
-	-- kitty graphics protocol. Enable images only in a real terminal (kitty TUI);
-	-- in Neovide the picker then falls back to a binary placeholder, not an error.
-	image = { enabled = vim.g.neovide == nil },
+	-- replace_netrw=false: mini.files (below) stays the default explorer for directory buffers;
+	-- snacks.explorer is used only from the <leader>e keybind.
+	explorer = { enabled = true, replace_netrw = false },
+	notifier = { enabled = true },
+	input = { enabled = true },
+	indent = {
+		enabled = true,
+		indent = { enabled = false },
+		scope = { enabled = true, char = "╎" },
+	},
+	-- ii/ai scope textobjects (same keys as mini.indentscope had); jump keys stay with mini.bracketed.
+	scope = { enabled = true, keys = { jump = { ["[i"] = false, ["]i"] = false } } },
+	-- Only terminals with the kitty graphics protocol can render images
+	-- (kitty/wezterm/ghostty); in Neovide and alacritty the picker then falls
+	-- back to a binary placeholder, not an error.
+	image = {
+		enabled = vim.env.KITTY_WINDOW_ID ~= nil or vim.env.WEZTERM_PANE ~= nil or vim.env.GHOSTTY_RESOURCES_DIR ~= nil,
+	},
 	picker = {
 		enabled = true,
 		ui_select = false,
@@ -472,6 +486,30 @@ require("snacks").setup({
 			files = { layout = { preset = "vertical" } },
 			grep = { layout = { preset = "vertical" } },
 			grep_word = { layout = { preset = "vertical" } },
+			explorer = {
+				layout = { preset = "sidebar", preview = true, layout = { width = 50 } },
+				actions = {
+					grug_far = function(picker)
+						local item = picker:current()
+						if not item then
+							return
+						end
+						local prefills = { paths = vim.fs.dirname(item.file) }
+						local grug_far = require("grug-far")
+						if not grug_far.has_instance("explorer") then
+							grug_far.open({
+								instanceName = "explorer",
+								prefills = prefills,
+								staticTitle = "Find and Replace from Explorer",
+							})
+						else
+							grug_far.get_instance("explorer"):open()
+							grug_far.get_instance("explorer"):update_input_values(prefills, false)
+						end
+					end,
+				},
+				win = { list = { keys = { gs = "grug_far" } } },
+			},
 		},
 		win = {
 			input = { keys = { ["<C-t>"] = { "trouble_open", mode = { "i", "n" } } } },
@@ -703,11 +741,25 @@ vim.keymap.set("n", "-", function()
 	MiniFiles.open(minifiles_target())
 end, { desc = "Open parent directory (mini.files)" })
 
-vim.keymap.set("n", "<leader>e", function()
-	if MiniFiles.close() == nil then
-		MiniFiles.open(minifiles_target())
+-- <leader>e is different from '-': snacks.explorer, which
+-- hides dotfiles by default, toggles with H, and opens splits with
+-- <C-s>/<C-v>/<C-t>. mini.files above remains the default explorer.
+local function explorer_target()
+	local name = vim.api.nvim_buf_get_name(0)
+	if vim.bo.buftype == "" and name ~= "" then
+		return vim.fs.dirname(name)
 	end
-end, { desc = "Toggle file explorer (mini.files)" })
+	return vim.fn.getcwd()
+end
+local function toggle_snacks_explorer()
+	local existing = Snacks.picker.get({ source = "explorer" })[1]
+	if existing then
+		existing:close()
+	else
+		Snacks.explorer({ cwd = explorer_target() })
+	end
+end
+vim.keymap.set("n", "<leader>e", toggle_snacks_explorer, { desc = "Toggle file explorer (snacks.explorer)" })
 
 require("tabnv").setup({})
 vim.keymap.set("n", "<leader><leader>n", "<cmd>tabnew<cr>", { desc = "New buffer (tab)" })
@@ -832,7 +884,7 @@ vim.keymap.set("n", "<leader>ob", function()
 end, { desc = "Tasks: build" })
 vim.keymap.set("n", "<leader>oq", "<cmd>OverseerQuickAction<cr>", { desc = "Tasks: quick action" })
 
--- TODO/FIXME highlighting + listing (mini.hipatterns still highlights TODO/NOTE/HACK inline).
+-- TODO/FIXME highlighting + listing (todo-comments owns keywords; hipatterns above only does hex colors).
 require("todo-comments").setup({})
 vim.keymap.set("n", "<leader>xt", "<cmd>Trouble todo toggle<cr>", { desc = "TODO comments (Trouble)" })
 vim.keymap.set("n", "]T", function()

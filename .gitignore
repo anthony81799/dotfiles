@@ -3,3 +3,9 @@ config/git/config
 config/faugus-launcher/components/
 config/faugus-launcher/games-backup/
 config/zsh/local.zsh
+# DMS/matugen-generated terminal themes (regenerated, never hand-edited;
+# terminal colors are set explicitly in alacritty.toml/kitty.conf/ghostty/wezterm)
+config/alacritty/dank-theme.toml
+config/kitty/dank-theme.conf
+config/kitty/dank-tabs.conf
+config/ghostty/themes/dankcolors

@@ -32,10 +32,10 @@ require("dap-view").setup({
 	virtual_text = { enabled = true },
 })
 
--- Signs (retrobox palette, matching lsp.lua diagnostic colors)
-vim.api.nvim_set_hl(0, "DapBreakpoint", { fg = "#fb5944", bold = true })
-vim.api.nvim_set_hl(0, "DapLogPoint", { fg = "#fe8019" })
-vim.api.nvim_set_hl(0, "DapStopped", { fg = "#b8bb26", bold = true })
+-- Signs (terminal palette, matching lsp.lua diagnostic colors)
+vim.api.nvim_set_hl(0, "DapBreakpoint", { fg = "#ea6962", bold = true })
+vim.api.nvim_set_hl(0, "DapLogPoint", { fg = "#d8a657" })
+vim.api.nvim_set_hl(0, "DapStopped", { fg = "#a9b665", bold = true })
 vim.fn.sign_define("DapBreakpoint", { text = "●", texthl = "DapBreakpoint", linehl = "", numhl = "" })
 vim.fn.sign_define("DapBreakpointCondition", { text = "●", texthl = "DapLogPoint", linehl = "", numhl = "" })
 vim.fn.sign_define("DapLogPoint", { text = "●", texthl = "DapLogPoint", linehl = "", numhl = "" })

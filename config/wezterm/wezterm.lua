@@ -14,7 +14,21 @@ config.font = wezterm.font_with_fallback {
 }
 config.font_size = 18.0
 
-config.color_scheme = "GruvboxDarkHard"
+-- Terminal palette (must match config/alacritty/alacritty.toml exactly)
+config.colors = {
+  foreground = "#d4be98",
+  background = "#282828",
+  cursor_bg = "#d4be98",
+  cursor_fg = "#282828",
+  selection_bg = "#3c3836",
+  selection_fg = "#d4be98",
+  ansi = { "#3c3836", "#ea6962", "#a9b665", "#d8a657", "#7daea3", "#d3869b", "#89b482", "#d4be98" },
+  brights = { "#928374", "#ea6962", "#a9b665", "#d8a657", "#7daea3", "#d3869b", "#89b482", "#d4be98" },
+  tab_bar = {
+    active_tab = { bg_color = "#d8a657", fg_color = "#282828" },
+    inactive_tab = { bg_color = "#3c3836", fg_color = "#d4be98" },
+  },
+}
 
 config.window_background_opacity = 0.7
 -- config.enable_tab_bar = false

@@ -1,7 +1,31 @@
 -- OpenCode integration (opencode.nvim v2 branch):
--- The plugin auto-discovers the OpenCode background service (service.json
--- registration) and registers this Neovim as an IDE for the TUI. The TUI
--- itself runs in a snacks.terminal toggle inside Neovim.
+-- Neovim runs an editor WebSocket server and writes ~/.claude/ide/<port>.lock;
+-- the TUI dials it when it starts in this directory. Killed/crashed Neovims
+-- leave stale locks behind and the TUI may dial a dead pid first, so prune
+-- locks whose pid is gone before plugin/editor.lua starts our server.
+do
+	local ide_dir = vim.fs.joinpath(vim.uv.os_homedir(), ".claude", "ide")
+	local ok, iter = pcall(vim.fs.dir, ide_dir, { depth = 1 })
+	if ok and iter then
+		for name in iter do
+			if name:match("^%d+%.lock$") then
+				local path = vim.fs.joinpath(ide_dir, name)
+				local read_ok, lock = pcall(function()
+					return vim.json.decode(table.concat(vim.fn.readfile(path), "\n"))
+				end)
+				local pid = read_ok and lock.pid or nil
+				local dead = type(pid) ~= "number"
+				if not dead then
+					local kill_ok, res, err = pcall(vim.uv.kill, pid, 0)
+					dead = kill_ok and res ~= 0 and tostring(err):find("ESRCH", 1, true) ~= nil
+				end
+				if dead then
+					pcall(vim.uv.fs_unlink, path)
+				end
+			end
+		end
+	end
+end
 local opencode_cmd = "opencode"
 local snacks_terminal_opts = {
 	win = {
