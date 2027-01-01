@@ -19,6 +19,8 @@ vim.env.PATH = table.concat({
 }, ":")
 
 vim.o.title = true
+vim.g.neovide_opacity = 0.85
+vim.g.neovide_normal_opacity = 0.85
 vim.g.neovide_padding_top = 12
 vim.g.neovide_padding_bottom = 12
 vim.g.neovide_padding_left = 12

@@ -97,6 +97,8 @@ fi
 
 bash "${DOTFILES_DIR}/install/terminal/rust.sh" || warn_message "Rust install had errors"
 
+bash "${DOTFILES_DIR}/install/terminal/shell-tools.sh" || warn_message "Shell tools install had errors"
+
 bash "${DOTFILES_DIR}/install/terminal/editor.sh"
 
 bash "${DOTFILES_DIR}/install/terminal/claude.sh"

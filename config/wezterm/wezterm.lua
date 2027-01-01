@@ -12,7 +12,7 @@ config.font = wezterm.font_with_fallback {
   "Droid Sans Mono",
   "monospace"
 }
-config.font_size = 18.0
+config.font_size = 12.0
 
 -- Terminal palette (must match config/alacritty/alacritty.toml exactly)
 config.colors = {
@@ -30,11 +30,22 @@ config.colors = {
   },
 }
 
-config.window_background_opacity = 0.7
+config.window_background_opacity = 0.85
+config.window_padding = { left = 12, right = 12, top = 12, bottom = 12 }
+config.scrollback_lines = 3023
+config.default_cursor_style = "BlinkingBlock"
+config.cursor_blink_rate = 500
+config.cursor_blink_ease_in = "Constant"
+config.cursor_blink_ease_out = "Constant"
+config.audible_bell = "Disabled"
+config.keys = {
+  { key = "n", mods = "CTRL|SHIFT", action = wezterm.action.SpawnWindow },
+  { key = "Enter", mods = "SHIFT", action = wezterm.action.SendString("\n") },
+}
 -- config.enable_tab_bar = false
 config.hide_tab_bar_if_only_one_tab = true
 
-config.window_decorations = "NONE | RESIZE"
+config.window_decorations = "NONE"
 
 -- and finally, return the configuration to wezterm
 return config

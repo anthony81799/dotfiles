@@ -64,8 +64,8 @@ mkdir -p "$XDG_CONFIG_HOME"
 # fight a symlink), and DankMaterialShell/ carries a `greeter`-group ACL that
 # a symlink into this world-readable repo would silently widen.
 CONFIG_DIRS=(
-	alacritty atuin bottom btop Codium efm-langserver fastfetch
-	doom faugus-launcher fish ghostty git gitui glow go helix kitty neovide npm nvim
+	alacritty atuin bottom btop Codium diffbandit efm-langserver fastfetch
+	doom faugus-launcher fish ghostty git gitui glow go helix kitty lazygit neovide npm nvim
 	oh-my-posh wezterm xplr zellij zsh
 )
 

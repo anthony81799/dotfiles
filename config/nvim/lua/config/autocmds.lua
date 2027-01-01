@@ -215,6 +215,8 @@ local terminal_palette_map = {
 	["#70946b"] = "#89b482",
 	["#d1242f"] = "#ea6962",
 }
+-- Terminals only apply their opacity to cells without an explicit background.
+local normal_bg = vim.g.neovide and "#282828" or "NONE"
 local function apply_terminal_palette()
 	for group, hl in pairs(vim.api.nvim_get_hl(0, {})) do
 		if not hl.link then
@@ -232,13 +234,18 @@ local function apply_terminal_palette()
 					opts[k] = v
 				end
 			end
+			local bg = type(opts.bg) == "number" and string.format("#%06x", opts.bg) or opts.bg
+			if bg == "#282828" and normal_bg == "NONE" and not hl.reverse then
+				opts.bg = nil
+				changed = true
+			end
 			if changed then
 				vim.api.nvim_set_hl(0, group, opts)
 			end
 		end
 	end
-	vim.api.nvim_set_hl(0, "Normal", { fg = "#d4be98", bg = "#282828" })
-	vim.api.nvim_set_hl(0, "NormalNC", { fg = "#d4be98", bg = "#282828" })
+	vim.api.nvim_set_hl(0, "Normal", { fg = "#d4be98", bg = normal_bg })
+	vim.api.nvim_set_hl(0, "NormalNC", { fg = "#d4be98", bg = normal_bg })
 	vim.api.nvim_set_hl(0, "Cursor", { fg = "#282828", bg = "#d4be98" })
 	vim.api.nvim_set_hl(0, "Visual", { bg = "#3c3836" })
 	vim.api.nvim_set_hl(0, "Search", { fg = "#282828", bg = "#d8a657" })

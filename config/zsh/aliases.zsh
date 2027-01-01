@@ -81,6 +81,7 @@ alias nv='nvim'
 alias emacs='emacs -nw'
 # alacritty's terminfo has curly + colored underlines; xterm-256color (kept for ssh) doesn't
 [[ -n $ALACRITTY_SOCKET ]] && alias emacs='TERM=alacritty emacs -nw'
+[[ -n $KITTY_WINDOW_ID ]] && alias emacs='TERM=xterm-kitty emacs -nw'
 
 # =========================================================
 # Git

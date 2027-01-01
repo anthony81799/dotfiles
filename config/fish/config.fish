@@ -1,8 +1,8 @@
 # --- XDG Directories ---
-set -gx XDG_DATA_HOME (string replace --regex '^$' $HOME/.local/share $XDG_DATA_HOME)
-set -gx XDG_CONFIG_HOME (string replace --regex '^$' $HOME/.config $XDG_CONFIG_HOME)
-set -gx XDG_CACHE_HOME (string replace --regex '^$' $HOME/.cache $XDG_CACHE_HOME)
-set -gx XDG_STATE_HOME (string replace --regex '^$' $HOME/.local/state $XDG_STATE_HOME)
+set -gx XDG_CONFIG_HOME $HOME/.config
+set -gx XDG_CACHE_HOME $HOME/.cache
+set -gx XDG_DATA_HOME $HOME/.local/share
+set -gx XDG_STATE_HOME $HOME/.local/state
 
 # --- Environment variables ---
 set -gx CARGO_HOME "$XDG_DATA_HOME/cargo"
@@ -30,9 +30,8 @@ fish_add_path \
     $HOME/.local/bin \
     $CARGO_HOME/bin \
     $XDG_DATA_HOME/npm/bin \
-
-# --- Start Zellij automatically ---
-zellij setup --generate-auto-start fish | source
+    $XDG_CONFIG_HOME/emacs/bin \
+    $HOME/.opencode/bin
 
 # --- Disable the Fish shell greeting message ---
 set -g fish_greeting
@@ -45,8 +44,8 @@ if test -n "$SSH_CONNECTION"
     set -gx EDITOR vim
 else
     set -gx EDITOR nvim
-    set -gx VISUAL nvim
 end
+set -gx VISUAL nvim
 
 # --- Pager ---
 if type -q bat
@@ -75,7 +74,7 @@ end
 function cp
     command cp -i $argv
 end
-abbr grep rg
+abbr grep 'rg --color=auto'
 abbr c clear
 abbr sed sd
 abbr find fd
@@ -113,18 +112,26 @@ abbr ct 'cargo test'
 
 abbr vim nvim
 abbr nv nvim
+if set -q KITTY_WINDOW_ID
+    abbr emacs 'TERM=xterm-kitty emacs -nw'
+else if set -q ALACRITTY_SOCKET
+    abbr emacs 'TERM=alacritty emacs -nw'
+else
+    abbr emacs 'emacs -nw'
+end
+abbr -- - 'cd -'
 
 abbr ga 'git add'
-abbr gap 'ga --patch'
+abbr gap 'git add --patch'
 abbr gb 'git branch'
-abbr gba 'gb --all'
+abbr gba 'git branch --all'
 abbr gc 'git commit'
-abbr gca 'gc --amend --no-edit'
-abbr gce 'gc --amend'
+abbr gca 'git commit --amend --no-edit'
+abbr gce 'git commit --amend'
 abbr gco 'git checkout'
 abbr gcl 'git clone --recursive'
 abbr gd 'git diff --output-indicator-new=" " --output-indicator-old=" "'
-abbr gds 'gd --staged'
+abbr gds 'git diff --output-indicator-new=" " --output-indicator-old=" " --staged'
 abbr gi 'git init'
 abbr gl 'git log --graph --all --pretty=format:"%C(orange)%h %C(white) %an  %ar%C(auto)  %D%n%s%n"'
 abbr gm 'git merge'
@@ -134,9 +141,8 @@ abbr gr 'git reset'
 abbr gs 'git status --short'
 abbr gu 'git pull'
 
-# --- Zoxide & Atuin ---
+# --- Zoxide ---
 zoxide init fish | source
-atuin init fish | source
 
 # --- Yazi wrapper ---
 function ya
@@ -155,6 +161,26 @@ end
 if type -q fzf
     fzf --fish | source
 end
+set -gx FZF_DEFAULT_COMMAND 'fd --type f --hidden --strip-cwd-prefix'
+set -gx FZF_CTRL_T_COMMAND $FZF_DEFAULT_COMMAND
+set -gx FZF_DEFAULT_OPTS '
+    --height=60%
+    --layout=reverse
+    --border=rounded
+    --prompt="  "
+    --pointer="  "
+    --preview-window=right:65%:wrap:border-left
+'
+set -gx _FZF_PREVIEW_CMD 'bat --color=always --style=plain,numbers --line-range=:500 {}'
+set -gx FZF_CTRL_T_OPTS "--preview '$_FZF_PREVIEW_CMD'"
+
+# Ctrl+F: file picker excluding hidden files
+function _fzf_file_no_hidden
+    set -l result (fd --type f --strip-cwd-prefix | fzf --preview "$_FZF_PREVIEW_CMD")
+    and commandline -i -- $result
+    commandline -f repaint
+end
+bind ctrl-f _fzf_file_no_hidden
 
 # --- Docker completions ---
 if type -q docker
@@ -168,15 +194,9 @@ if type -q docker-compose
     end
 end
 
-# --- OSC7 / precmd ---
-function osc7 --on-variable PWD
-    set -l uri (printf 'file://%s%s' $HOSTNAME (string replace -a -r '/' '%2F' $PWD))
-    printf '\e]7;%s\a' "$uri"
-end
-
-function precmd --on-event fish_prompt
-    printf '\e]133;A\a'
-end
+# --- Host-local overrides (untracked) ---
+test -f $XDG_CONFIG_HOME/fish/local.fish; and source $XDG_CONFIG_HOME/fish/local.fish
 
 # --- Oh My Posh theme  ---
 oh-my-posh init fish --config ~/.config/oh-my-posh/theme.json | source
+$HOME/.local/bin/mise activate fish | source

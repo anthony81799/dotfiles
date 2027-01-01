@@ -50,6 +50,7 @@ Existing files are backed up with a `.bak` extension before linking. Re-running 
 | :--- | :--- |
 | `config/alacritty/` | [Alacritty](https://alacritty.org/) terminal emulator |
 | `config/atuin/` | [Atuin](https://github.com/atuinsh/atuin) shell history |
+| `config/diffbandit/` | [DiffBandit](https://github.com/CoreyKaylor/diffbandit) diff TUI theme |
 | `config/fastfetch/` | [Fastfetch](https://github.com/fastfetch-cli/fastfetch) system info |
 | `config/fish/` | [Fish](https://fishshell.com/) shell config |
 | `config/ghostty/` | [Ghostty](https://ghostty.org/) terminal emulator |
@@ -58,6 +59,7 @@ Existing files are backed up with a `.bak` extension before linking. Re-running 
 | `config/glow/` | [Glow](https://github.com/charmbracelet/glow) markdown renderer |
 | `config/helix/` | [Helix](https://helix-editor.com/) editor config and language servers |
 | `config/kitty/` | [Kitty](https://sw.kovidgoyal.net/kitty/) terminal emulator |
+| `config/lazygit/` | [Lazygit](https://github.com/jesseduffield/lazygit) config (diffbandit as diff renderer) |
 | `config/npm/` | npm XDG-compliant config (`npmrc`) |
 | `config/nvim/` | [Neovim](https://neovim.io/) (LazyVim) config |
 | `config/oh-my-posh/` | [Oh My Posh](https://ohmyposh.dev/) prompt theme |
@@ -88,6 +90,7 @@ The installer is split into two modes. **Full Desktop** runs both.
 | `git.sh` | Configures global Git identity and settings (uses `delta` as pager). |
 | `golang.sh` | Installs or updates the Go toolchain; optional Go tools (`lazygit`, `gopls`, `dlv`, etc.). |
 | `rust.sh` | Installs `rustup` and a set of Cargo crates via `cargo-binstall`. |
+| `shell-tools.sh` | Installs everything the shell configs call that `rust.sh` does not: `mise`, `opencode`, Oh My Posh, `fzf`, Neovim, Vim, Emacs. Ends by listing anything still missing. |
 | `editor.sh` | Offers Neovim and/or Helix installation. |
 | `oh-my-posh.sh` | Installs or updates Oh My Posh to `~/.local/bin`. |
 | `helix.sh` | Builds Helix from source and optionally installs LSPs. |
@@ -121,7 +124,7 @@ All shells share aliases via `~/.config/shell_aliases`.
 
 | Tool | Role |
 | :--- | :--- |
-| [Zellij](https://zellij.dev/) | Terminal multiplexer (auto-starts on shell open) |
+| [Zellij](https://zellij.dev/) | Terminal multiplexer |
 | [Atuin](https://github.com/atuinsh/atuin) | Shell history with sync |
 | [Zoxide](https://github.com/ajeetdsouza/zoxide) | Smart `cd` replacement |
 | [Yazi](https://github.com/sxyazi/yazi) | Terminal file manager (`ya()` wrapper to `cd` on exit) |
@@ -135,9 +138,9 @@ All shells share aliases via `~/.config/shell_aliases`.
 
 ### Rust Crates installed by `rust.sh`
 
-`ast-grep`, `atuin`, `bacon`, `bat`, `bottom`, `broot`, `cargo-info`, `cargo-update`,
+`ast-grep`, `bacon`, `bat`, `bottom`, `cargo-info`, `cargo-update`,
 `du-dust`, `dysk`, `eza`, `fd-find`, `git-delta`, `hyperfine`, `procs`, `ripgrep`,
-`rusty-man`, `sd`, `tealdeer`, `tokei`, `topgrade`, `xplr`, `zellij`, `zoxide`
+`rusty-man`, `sd`, `tealdeer`, `tokei`, `topgrade`, `xplr`, `yazi-fm`, `zellij`, `zoxide`, plus `diffbandit` built from a pinned commit
 
 ### XDG Compliance
 

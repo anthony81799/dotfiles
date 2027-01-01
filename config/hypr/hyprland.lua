@@ -92,6 +92,9 @@ require("dms.binds")
 require("dms.binds-user")
 require("dms.windowrules")
 
+-- Terminals: always open tiled on workspace 4
+hl.window_rule({ match = { class = "^(kitty|[Aa]lacritty|com\\.mitchellh\\.ghostty|org\\.wezfurlong\\.wezterm|foot|drive-setup|com\\.drive-setup)$" }, workspace = "4", suppress_event = "maximize" })
+
 -- Games: always open on the main landscape monitor (DP-3, workspace 1)
 hl.window_rule({ match = { class = "^(steam_app_.*|gamescope|.*\\.(exe|x86_64|x86)|Mnemonimov|Code-Trainer|[Cc]ode-[Tt]erraform|Aragami)$" }, workspace = "1", monitor = "DP-3", suppress_event = "fullscreenoutput" })
 hl.on("hyprland.start", function()

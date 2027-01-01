@@ -1,0 +1,65 @@
+[theme]
+name = "gruvbox-dark"
+transparent = true
+
+[theme.colors]
+bg = "#282828"
+bg_alt = "#282828"
+bg_bar = "#282828"
+bg_selected = "#3c3836"
+border = "#3c3836"
+border_focused = "#7daea3"
+fg = "#d4be98"
+fg_muted = "#d4be98"
+fg_dim = "#928374"
+accent = "#7daea3"
+accent_alt = "#d3869b"
+warn = "#d8a657"
+error = "#ea6962"
+ok = "#a9b665"
+emph_add = "#626843"
+emph_delete = "#7f4542"
+emph_change = "#706046"
+move_bg = "#4a3b3f"
+move_emph = "#75535c"
+move_badge_fg = "#d3869b"
+search_bg = "#3c3836"
+search_fg = "#d8a657"
+search_cur_bg = "#d8a657"
+search_cur_fg = "#282828"
+fold_bg = "#3c3836"
+fold_fg = "#928374"
+
+[theme.syntax]
+keyword = "#d3869b"
+string = "#a9b665"
+comment = "#928374"
+number = "#d3869b"
+type = "#d8a657"
+function = "#7daea3"
+macro = "#89b482"
+constant = "#d3869b"
+operator = "#89b482"
+property = "#7daea3"
+lifetime = "#ea6962"
+heading = "#7daea3"
+
+[theme.ribbons]
+add = "#4f533a"
+delete = "#623c39"
+change = "#5d4e36"
+moved = "#4a3b3f"
+moved_border = "#d3869b"
+
+[theme.minimap]
+add = "#a9b665"
+delete = "#ea6962"
+change = "#d8a657"
+active_border = "#d8a657"
+viewport_fill = "#d4be98"
+viewport_border = "#928374"
+cursor = "#d4be98"
+
+[theme.graph]
+head_core = "#d8a657"
+lanes = ["#7daea3", "#a9b665", "#d3869b", "#d8a657", "#89b482", "#ea6962"]

@@ -103,7 +103,7 @@ launch_terminal() {
 	local term="${TERMINAL:-}"
 	if [[ -z "$term" ]] || ! has_cmd "$term"; then
 		term=""
-		for candidate in alacritty kitty ghostty wezterm foot; do
+		for candidate in kitty alacritty ghostty wezterm foot; do
 			has_cmd "$candidate" && { term="$candidate"; break; }
 		done
 	fi

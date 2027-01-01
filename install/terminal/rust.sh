@@ -56,7 +56,12 @@ export RUSTUP_HOME="$XDG_DATA_HOME/rustup"
 CRATES=(
 	"ast-grep" "bacon" "bat" "bottom" "cargo-info" "cargo-update" "cargo-cache"
 	"du-dust" "dysk" "eza" "fd-find" "git-delta" "hyperfine" "procs" "ripgrep"
-	"rusty-man" "sd" "tealdeer" "tokei" "topgrade" "xplr" "zellij" "zoxide"
+	"rusty-man" "sd" "tealdeer" "tokei" "topgrade" "xplr" "yazi-fm" "zellij" "zoxide"
+)
+
+# Pinned git builds; diffbandit 0.3.0 has no theme support, move it to CRATES at the next release
+declare -A GIT_CRATES=(
+	["diffbandit"]="https://github.com/CoreyKaylor/diffbandit f2539eeb49083a1b60d0df84feb745fa71532036"
 )
 
 # Crates whose installed binary name differs from the crate name
@@ -67,6 +72,7 @@ declare -A CRATE_BIN_OVERRIDES=(
 	["git-delta"]="delta"
 	["tealdeer"]="tldr"
 	["bottom"]="btm"
+	["yazi-fm"]="yazi"
 )
 
 # Install rustup non-interactively and check for success
@@ -104,8 +110,15 @@ else
 		warn_message "Some crates failed, check log"
 fi
 
+for crate in "${!GIT_CRATES[@]}"; do
+	IFS=' ' read -r url rev <<<"${GIT_CRATES[$crate]}"
+	info_message "Building $crate from $url..."
+	cargo install --locked --git "$url" --rev "$rev" "$crate" 2>>"$LOG_FILE" ||
+		warn_message "Failed to build $crate, check log"
+done
+
 FAILED_CRATES=()
-for crate in "${CRATES[@]}"; do
+for crate in "${CRATES[@]}" "${!GIT_CRATES[@]}"; do
 	bin_name="${CRATE_BIN_OVERRIDES[$crate]:-$crate}"
 	if ! has_cmd "$bin_name"; then
 		FAILED_CRATES+=("$crate")

@@ -15,6 +15,8 @@ hl.bind("SUPER + ALT + X", hl.dsp.exec_cmd("dms ipc call confirmPowerActions sus
 -- Obsidian (overview is still reachable via SUPER+TAB).
 hl.unbind("SUPER + O")
 hl.bind("SUPER + O", hl.dsp.exec_cmd("flatpak run md.obsidian.Obsidian"))
+hl.unbind("SUPER + T")
+hl.bind("SUPER + T", hl.dsp.exec_cmd("$TERMINAL"))
 hl.bind("SUPER + B", hl.dsp.exec_cmd("brave-browser"))
 hl.bind("SUPER + D", hl.dsp.exec_cmd("discord"))
 hl.bind("SUPER + S", hl.dsp.exec_cmd("steam"))

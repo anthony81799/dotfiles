@@ -59,6 +59,7 @@ vim.pack.add({
 	},
 	"https://github.com/WhoIsSethDaniel/mason-tool-installer.nvim",
 	"https://github.com/sindrets/diffview.nvim",
+	"https://github.com/CoreyKaylor/diffbandit.nvim",
 	"https://github.com/NeogitOrg/neogit",
 	"https://github.com/nvim-orgmode/orgmode",
 	"https://github.com/michaelb/sniprun",
@@ -657,6 +658,26 @@ vim.keymap.set("n", "<leader>gb", function()
 end, { desc = "Git branches" })
 
 require("diffview").setup({})
+require("diffbandit").setup({
+	ui = {
+		theme = {
+			background = "#282828",
+			colors = {
+				add = "#4f533a",
+				delete = "#623c39",
+				change = "#5d4e36",
+				change_emphasis = "#706046",
+				move = "#4a3b3f",
+				move_emphasis = "#75535c",
+			},
+			highlights = {
+				DiffBanditMoveBadge = { fg = "#d3869b", bg = "#4a3b3f", italic = true },
+				DiffBanditConnectorMoveLine = { fg = "#d3869b" },
+			},
+		},
+	},
+})
+vim.keymap.set("n", "<leader>gv", "<cmd>DiffBandit git<cr>", { desc = "DiffBandit" })
 require("neogit").setup({})
 vim.keymap.set("n", "<leader>gg", "<cmd>Neogit<cr>", { desc = "Neogit" })
 

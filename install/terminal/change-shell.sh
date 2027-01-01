@@ -16,7 +16,6 @@ ensure_gum
 
 # --- Variables ---
 BASH_BLESH_DIR="${XDG_DATA_HOME}/ble.sh"
-OH_MY_POSH_SCRIPT="${DOTFILES_DIR}/install/terminal/oh-my-posh.sh"
 
 banner "Default Shell Configuration"
 
@@ -63,20 +62,12 @@ if [[ "$TARGET_SHELL_NAME" == "bash" ]]; then
 
   if [[ -d "$BASH_BLESH_DIR" ]]; then
     info_message "Building and installing ble.sh..."
-    if (cd "$BASH_BLESH_DIR" && make install PREFIX="$BASH_BLESH_DIR"); then
+    if (cd "$BASH_BLESH_DIR" && make install PREFIX="$HOME/.local"); then
       okay_message "Bash enhancements (ble.sh) set up."
     else
       warn_message "Failed to build ble.sh. Bash enhancements will be limited."
     fi
   fi
-fi
-
-if [ -f "$OH_MY_POSH_SCRIPT" ]; then
-  info_message "Running Oh My Posh installer script..."
-  bash "$OH_MY_POSH_SCRIPT" || warn_message "Oh My Posh installer script failed. Check log for details."
-  okay_message "Oh My Posh setup initiated."
-else
-  warn_message "Oh My Posh script not found at ${OH_MY_POSH_SCRIPT}. Skipping OMP installation."
 fi
 
 # --- 3. Final Change Shell Command ---
